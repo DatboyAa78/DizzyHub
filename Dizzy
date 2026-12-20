@@ -1,50 +1,37 @@
 -- ===========================================================================
 -- ===========================================================================
--- AYDN HUB (round 24): THE UPDATE LOG STAYS GONE -- the hub still boots
--- straight into the game with nothing in front of it.
--- THE SKELETON ESP IS FIXED FOR REAL: v13 drew the bones as world-space
--- Beams and on this game's pipeline they never showed at all; the older
--- Drawing-lib build showed but landed off the players. Round 24 projects
--- with plain Roblox GUI maths only: bones are walked joint -> joint off
--- the live Motor6D rig (R6 + R15), every endpoint goes through
--- WorldToViewportPoint + the GuiService inset, and is drawn as a rotated
--- frame in a protected ScreenGui (IgnoreGuiInset) -- the same canvas the
--- hub itself lives on. Those coordinates cannot drift and cannot blank
--- out: the skeleton is always ON the players now. The box rides the
--- character bounding box the same way. Red while stealing, theme colour
--- otherwise.
--- STEAL TARGET SCANS ON JOIN: on every PlayerAdded (and once the plot
--- payloads land at boot) the shared scan is force-run and the list is
--- rebuilt -- no more "NO TARGETS IN SERVER" until you toggle tabs by
--- hand. Leaving players re-force it too, so gone owners drop off the
--- lists right away.
--- THE PRIORITY TAB GOT A REGISTRY FALLBACK: when the Synchronizer env
--- hook cannot resolve on an executor, the registry walk returned
--- nothing forever while the TARGET tab worked -- now the priority list
--- rank-filters the full Plots scan instead: same pets, same order, no
--- hook needed.
--- YOUR OWN CARD COUNTS YOUR RAGDOLL: the server writes RagdollEndTime
--- (server clock) on you when you get ragdolled -- while it is live your
--- own card rides your head counting the seconds until you are back up,
--- and it vanishes the moment you stand. Other players' cards keep their
--- ragdoll countdown row too.
--- THE OPTIMIZER REMOVES THE WALLS AGAIN (user rule): InvisibleWalls is
--- back on the workspace kill list and the plot nuke list, the plot
--- keep-list drops it again, and the map strip deletes wall-like map
--- children (wall / fence / border / barrier / gate) exactly like before
--- round 23.
--- LOAD DELAY (AYDN SETTINGS): a new setting, 0 to 5 seconds (max 5) --
--- however long you set is how long the script takes to load. The wait
--- runs at the very top of the script before anything else, reading your
--- saved EliteHub.json, so it survives rejoins. The PRELOAD preset sets
--- 0 seconds: the script loads as soon as you join.
+-- AYDN HUB (round 25): AYDN INVIS IS IN THE HUB NOW -- the standalone invis
+-- GUI is gone as a separate script; its whole controller (clone-root swap,
+-- pose freeze, shadow animation mirroring, lagback recovery, anti-die,
+-- auto rotate, movement leases, restart-when-standing, local invis preview
+-- API) is ported 1:1 behind a new panel named AYDN INVIS. The panel carries
+-- every setting the standalone had: the INVIS toggle, a STATUS row, DEPTH,
+-- ROTATION and INVIS DELAY sliders, AUTO ON STEAL, AUTO ROTATE, RECOVER
+-- LAGBACK and a TOGGLE KEY row. Settings save in EliteHub.json
+-- (Config.InvisSettings) and survive rejoins. Hub hooks: while the TP engine
+-- runs, invis parks on a movement lease and auto-resumes after; INSTANT
+-- RESET ducks it for its 4s window; the shadow rig lives in the protected
+-- gui host. The old Elysium* invis globals still work as aliases.
+-- AFTER CLONE SPEED IS FIXED FOR REAL: rounds 19/20 kept reading the
+-- stepper fresh, but the CLOSE SPEED rule in the fly engine returned
+-- CLOSE SPEED (5) whenever the remaining walk was <= CLOSE DIST (10) -- and
+-- the clone spot is DELIBERATELY parked as close to the brainrot as
+-- possible, so the whole after-clone walk was swallowed by the close-speed
+-- rule and ran at 5 no matter what the stepper said. Round 25 marks the
+-- after-clone leg noClose: AFTER CLONE SPEED now governs that leg (the
+-- per-frame displacement cap + obstacle brake still stop you cleanly), the
+-- ride legs keep the close-speed rule, and the F9 print says
+-- "close-speed shadow OFF" so the fix is verifiable on every steal.
+-- Kept (round 24): no update log in front of the game, the skeleton+box
+-- ESP drawn in plain GUI maths, steal target scans on join, the priority
+-- registry fallback, the ragdoll countdown on your own card, the optimizer
+-- removing the walls, LOAD DELAY (0-5s, PRELOAD = instant).
 -- THE FOUR DEFAULTS ARE STILL THE RULE, everywhere: TP SPEED 500,
 -- CLOSE SPEED 5, CLOSE DIST 10, CLONE DELAY 0.2 -- engine CONFIG, GUI
 -- steppers, save + load. ALWAYS CLONE-IN stays: open base or locked
 -- base, the run rides to the Pos spot, clones and swaps in the exact
 -- same way -- no direct-to-pet destination on an open base.
--- Kept (round 20): targets auto-load on join, COMPACT gui size, AFTER
--- CLONE SPEED read fresh on every steal.
+-- Kept (round 20): targets auto-load on join, COMPACT gui size.
 -- Kept (round 19-17): the card at 240x64, the classic-stud hide ball
 -- (1.2) + the "Your clone is here" clone ball, AFTER CLONE SPEED in
 -- the TP menu, the PROTECTION CORE guarding every remote call in the
@@ -3614,6 +3601,15 @@ GuiScalePreset = "MEDIUM", -- AYDN (round 7): GUI scale preset (BIG / MEDIUM / S
 OptimizerOn = true, -- AYDN: lag-strip optimizer toggle (default ON)
 HideChar = false, -- AYDN (round 17): HIDE CHARACTER toggle (default OFF)
 LoadDelay = 0, -- AYDN (round 24): LOAD DELAY seconds before the script loads (max 5; 0 = PRELOAD)
+InvisSettings = { -- AYDN (round 25): AYDN INVIS settings (the elysium invis GUI, ported into the hub)
+SinkSliderValue = 7, -- DEPTH -- how far the hidden root sinks (.5 - 10)
+InvisStealAngle = 180, -- ROTATION -- tilt of the hidden root (180 - 360)
+AutoInvisDuringSteal = true, -- AUTO ON STEAL -- invis while stealing, off when done
+InvisAutoRotate = false, -- AUTO ROTATE -- picks the best tilt automatically
+InvisRecoverLagback = true, -- RECOVER LAGBACK -- follows a lagback and stays hidden
+InvisAutoDelaySeconds = 0.1, -- INVIS DELAY -- seconds before auto-on-steal kicks in (0 - 3)
+InvisStealKey = "NONE", -- optional toggle keybind (set from the AYDN INVIS panel)
+},
 Minimized = {}, -- AYDN (round 9): panels left minimized come back minimized next join
 TpSettings = {
 Tool = "Waverider",
@@ -3710,6 +3706,7 @@ HideChar = Config.HideChar == true, -- AYDN (round 17): HIDE CHARACTER
 LoadDelay = math.clamp(tonumber(Config.LoadDelay) or 0, 0, 5), -- AYDN (round 24): LOAD DELAY
 GuiScalePreset = tostring(Config.GuiScalePreset or "MEDIUM"),
 Minimized = (type(Config.Minimized) == "table") and Config.Minimized or {},
+InvisSettings = (type(Config.InvisSettings) == "table") and Config.InvisSettings or {}, -- AYDN (round 25): AYDN INVIS
 }
 return _safeWrite(_CFG_FILE, payload)
 end
@@ -3798,6 +3795,21 @@ end
 if type(data.OptimizerOn) == "boolean" then Config.OptimizerOn = data.OptimizerOn end
 if type(data.HideChar) == "boolean" then Config.HideChar = data.HideChar end
 if data.LoadDelay ~= nil then Config.LoadDelay = math.clamp(tonumber(data.LoadDelay) or 0, 0, 5) end -- AYDN (round 24): LOAD DELAY
+if type(data.InvisSettings) == "table" then -- AYDN (round 25): AYDN INVIS settings
+Config.InvisSettings = Config.InvisSettings or {}
+local iv = data.InvisSettings
+Config.InvisSettings.SinkSliderValue = math.clamp(tonumber(iv.SinkSliderValue) or 7, 0.5, 10)
+Config.InvisSettings.InvisStealAngle = math.clamp(math.floor(tonumber(iv.InvisStealAngle) or 180), 180, 360)
+Config.InvisSettings.AutoInvisDuringSteal = iv.AutoInvisDuringSteal ~= false
+Config.InvisSettings.InvisAutoRotate = iv.InvisAutoRotate == true
+Config.InvisSettings.InvisRecoverLagback = iv.InvisRecoverLagback ~= false
+Config.InvisSettings.InvisAutoDelaySeconds = math.clamp(tonumber(iv.InvisAutoDelaySeconds) or 0.1, 0, 3)
+if type(iv.InvisStealKey) ~= "string" or iv.InvisStealKey == "" then
+Config.InvisSettings.InvisStealKey = "NONE"
+else
+Config.InvisSettings.InvisStealKey = iv.InvisStealKey
+end
+end
 return true
 end
 function _G.EliteSaveUis()
@@ -7955,7 +7967,7 @@ end
 local BROOM_PATTERNS  = {"witchs broom", "witch broom", "witchbroom", "witch's broom"}
 local CLONER_PATTERNS = {"quantumcloner", "quantum cloner", "quantum_cloner"}
 local function nameNorm(s)
-return ((s or ""):lower():gsub("'", ""):gsub("’", ""):gsub(" ", ""):gsub("_", ""):gsub("-", ""))
+return ((s or ""):lower():gsub("'", ""):gsub("â€™", ""):gsub(" ", ""):gsub("_", ""):gsub("-", ""))
 end
 local function _normName(s)
 return (tostring(s):lower():gsub("[%s%-_'%.]", ""))
@@ -11256,7 +11268,16 @@ end
 end
 return Vector3.new(anchor.X, floorY, anchor.Z)
 end
-local function aydnFlyTo(char, hrp, hum, pts, tol, speed, noBrake)
+-- AYDN (round 25): new 8th arg noClose -- the CLOSE SPEED shadow fix. The
+-- close-speed rule below returns CloseSpeed whenever the remaining distance
+-- to the final point is <= CloseDistance. The clone spot is DELIBERATELY
+-- parked as close to the brainrot as possible (usually <= 10 studs), so on
+-- the after-clone leg that rule used to swallow the WHOLE walk and run it at
+-- CloseSpeed (5) no matter what AFTER CLONE SPEED was set to -- that is why
+-- the setting "did not work". Only the after-clone leg passes noClose, so
+-- AFTER CLONE SPEED now governs that leg; the ride legs keep the close-speed
+-- rule, and arrival braking + the pickup pin still stop you cleanly.
+local function aydnFlyTo(char, hrp, hum, pts, tol, speed, noBrake, noClose)
 local total, prev = 0, hrp.Position
 for _, p in ipairs(pts) do
 total = total + (p - prev).Magnitude
@@ -11267,7 +11288,7 @@ local closeEngaged = false
 local function curSpeed()
 local cs = tonumber(CONFIG and CONFIG.CloseSpeed)
 local cd = tonumber(CONFIG and CONFIG.CloseDistance)
-if cs and cd and cd > 0 and cs > 0 and finalPt and hrp and hrp.Parent then
+if not noClose and cs and cd and cd > 0 and cs > 0 and finalPt and hrp and hrp.Parent then
 local rem = (finalPt - hrp.Position).Magnitude
 if rem <= cd then
 if not closeEngaged then
@@ -11498,16 +11519,19 @@ if #pts == 0 then pts = { flat } end
 if (pts[#pts] - flat).Magnitude > 0.5 then pts[#pts + 1] = flat end
 pts[#pts + 1] = target
 end
--- round 19 (user rule) + round 20 fix: AFTER CLONE SPEED -- the clone
--- fires, the swap lands, and this leg (the walk to the brainrot) runs at
--- that speed. Round 20: the dead first term (GtbSpeed, never exists) is
--- gone -- it could shadow the setting if a future save ever carried that
--- key -- and the value is read FRESH here on every steal, straight from
--- the user's TP SETTINGS stepper, then printed so it can be verified.
+-- round 19 (user rule) + round 20 fix + round 25 REAL FIX: AFTER CLONE
+-- SPEED -- the clone fires, the swap lands, and this leg (the walk to the
+-- brainrot) runs at that speed. The value is read FRESH here on every
+-- steal, straight from the TP SETTINGS stepper. Round 25: the leg now also
+-- passes noClose=true to aydnFlyTo -- before, the CLOSE SPEED rule (5) saw
+-- the pickup spot is <= CLOSE DIST (10) away and silently swallowed the
+-- WHOLE walk, so the stepper had no visible effect. The per-frame
+-- displacement cap + obstacle brake still brake the arrival, so nothing
+-- overshoots at high speeds.
 local speed = tonumber(Config.TpSettings and Config.TpSettings.AydnAfterCloneSpeed)
 or tonumber(CONFIG and CONFIG.AfterCloneSpeed)
 or tonumber(CONFIG and CONFIG.TPSpeed) or 150
-print(("[AYDN] after clone speed: %s (stepper = %s)"):format(
+print(('[AYDN] after clone speed: %s (stepper = %s, close-speed shadow OFF)'):format(
 tostring(math.floor(speed)),
 tostring(math.floor(tonumber(Config.TpSettings and Config.TpSettings.AydnAfterCloneSpeed) or speed))))
 local noclip = otherFloor and not clear(hrp.Position, target)
@@ -11526,14 +11550,14 @@ pcall(function() p.CanCollide = v end)
 end
 end
 end
-local ok, why = aydnFlyTo(char, hrp, hum, pts, 1.2, speed)
+local ok, why = aydnFlyTo(char, hrp, hum, pts, 1.2, speed, nil, true) -- round 25: noClose
 if ok == false and why == "anchored" then
 local t1 = os.clock()
 while hrp.Anchored and os.clock() - t1 < 2 and LOCAL_PLAYER.Character == char do
 RunService.Heartbeat:Wait()
 end
 if not hrp.Anchored and LOCAL_PLAYER.Character == char then
-ok, why = aydnFlyTo(char, hrp, hum, { target }, 1.2, speed)
+ok, why = aydnFlyTo(char, hrp, hum, { target }, 1.2, speed, nil, true) -- round 25: noClose
 end
 end
 if restore then restore() end
@@ -11545,7 +11569,7 @@ if Vector3.new(d.X, 0, d.Z).Magnitude > 6 or math.abs(d.Y) > 4 then
 if LOCAL_PLAYER.Character == char and hrp.Parent == char
 and not (_G.AYDN_StealingNow and _G.AYDN_StealingNow()) then
 print("[AYDN] pickup: last resort - straight in, no brake")
-ok = (aydnFlyTo(char, hrp, hum, { target }, 1.2, speed, true) == true)
+ok = (aydnFlyTo(char, hrp, hum, { target }, 1.2, speed, true, true) == true) -- round 25: noClose
 end
 if not ok then
 local d2 = target - hrp.Position
@@ -13252,13 +13276,152 @@ end
 initMogged()
 end
 -- ===========================================================================
+-- AYDN STAIRS VIEW: Sidewalkstairs become see-through with a blue outline.
+-- Visual only, on your screen only. Toggle: AYDN SETTINGS > STAIRS OUTLINE.
+-- ===========================================================================
+do
+local initStairs = function(mkBtn, paint)
+    local Workspace = game:GetService("Workspace")
+    local HttpService = game:GetService("HttpService")
+    local FILE = "AYDN_Stairs.json"
+    local on = true
+    pcall(function()
+        if type(isfile) == "function" and isfile(FILE) then
+            local d = HttpService:JSONDecode(readfile(FILE))
+            if type(d) == "table" and type(d.On) == "boolean" then on = d.On end
+        end
+    end)
+    local function save()
+        pcall(function()
+            if type(writefile) == "function" then writefile(FILE, HttpService:JSONEncode({ On = on })) end
+        end)
+    end
+    local BLUE = Color3.fromRGB(40, 140, 255)
+    local MAX_HIGHLIGHTS = 25 -- Roblox only draws a limited number of Highlights at once
+    local tracked = {}        -- tracked[inst] = { marks = {...}, parts = {...} }
+    local highlights = 0
+    local function isStairs(inst)
+        if not (inst:IsA("Model") or inst:IsA("BasePart")) then return false end
+        return string.find(string.lower(inst.Name), "sidewalkstair", 1, true) ~= nil
+    end
+    local function track(inst)
+        if tracked[inst] or not on then return end
+        local rec = { marks = {}, parts = {} }
+        tracked[inst] = rec
+        local parts = {}
+        if inst:IsA("BasePart") then
+            parts[1] = inst
+        else
+            for _, d in ipairs(inst:GetDescendants()) do
+                if d:IsA("BasePart") then parts[#parts + 1] = d end
+            end
+        end
+        for _, p in ipairs(parts) do
+            if p:GetAttribute("AydnStairOrig") == nil then p:SetAttribute("AydnStairOrig", p.Transparency) end
+            rec.parts[#rec.parts + 1] = p
+            p.Transparency = math.max(p.Transparency, 0.7)
+        end
+        -- outline: one Highlight per stair object, SelectionBoxes once those run out
+        if highlights < MAX_HIGHLIGHTS then
+            local h = Instance.new("Highlight")
+            h.Name = "AydnStairOutline"
+            h.Adornee = inst
+            h.FillTransparency = 1
+            h.OutlineColor = BLUE
+            h.OutlineTransparency = 0
+            h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+            h.Parent = inst
+            rec.marks[#rec.marks + 1] = h
+            rec.highlight = true
+            highlights = highlights + 1
+        else
+            for i, p in ipairs(parts) do
+                if i > 40 then break end
+                local sb = Instance.new("SelectionBox")
+                sb.Name = "AydnStairOutline"
+                sb.Adornee = p
+                sb.Color3 = BLUE
+                sb.LineThickness = 0.03
+                sb.SurfaceTransparency = 1
+                sb.Parent = p
+                rec.marks[#rec.marks + 1] = sb
+            end
+        end
+    end
+    local function untrack(inst)
+        local rec = tracked[inst]
+        if not rec then return end
+        tracked[inst] = nil
+        for _, m in ipairs(rec.marks) do pcall(function() m:Destroy() end) end
+        if rec.highlight then highlights = math.max(0, highlights - 1) end
+        for _, p in ipairs(rec.parts) do
+            pcall(function()
+                local o = p:GetAttribute("AydnStairOrig")
+                if o ~= nil then p.Transparency = o end
+                p:SetAttribute("AydnStairOrig", nil)
+            end)
+        end
+    end
+    local function applyAll()
+        if on then
+            -- one pass over the map, yielding so it never hitches
+            local n = 0
+            for _, d in ipairs(Workspace:GetDescendants()) do
+                if isStairs(d) then track(d) end
+                n = n + 1
+                if n % 800 == 0 then task.wait() end
+            end
+        else
+            for inst in pairs(tracked) do untrack(inst) end
+        end
+    end
+    Workspace.DescendantAdded:Connect(function(d)
+        if on and isStairs(d) then task.defer(track, d) end
+    end)
+    Workspace.DescendantRemoving:Connect(function(d)
+        if tracked[d] then
+            tracked[d] = nil
+            highlights = math.max(0, highlights - 1)
+        end
+    end)
+    task.spawn(applyAll)
+    -- toggle in AYDN SETTINGS
+    task.spawn(function()
+        local scroll
+        for _ = 1, 900 do
+            local set = g:FindFirstChild("Settings")
+            scroll = set and set:FindFirstChild("Scroll", true)
+            if scroll then break end
+            task.wait(0.1)
+        end
+        if not scroll or scroll:FindFirstChild("StairsViewBtn") then return end
+        local b = mkBtn("STAIRS OUTLINE", scroll)
+        b.Name = "StairsViewBtn"
+        b.LayoutOrder = 914
+        local function paintB() paint(b, "STAIRS OUTLINE", on) end
+        b.MouseButton1Click:Connect(function()
+            on = not on
+            paintB()
+            save()
+            task.spawn(applyAll)
+        end)
+        paintB()
+    end)
+end
+initStairs(mkBtn, paint)
+end
+
+-- ===========================================================================
 -- AYDN HIDE TABS: hide every hub panel at once, or just the ones you pick.
--- Saved, so your hidden tabs stay hidden next time.
+-- Saved, so your hidden tabs stay hidden next time. There is no separate
+-- HIDE TABS panel any more: it is a section inside AYDN SETTINGS.
 -- ===========================================================================
 do
 local initHide = function(makePanel, mkBtn, paint, loadPos)
     local FILE = "AYDN_HiddenTabs.txt"
-    local EXCLUDE = { HideTabs = true, Invis = true, AydnThemePanel = true, AydnOutlinePanel = true }
+    -- (the Invis tab is NOT excluded any more, so it can be hidden; Settings is
+    -- excluded so you can never hide the panel these controls live in)
+    local EXCLUDE = { HideTabs = true, Settings = true, AydnThemePanel = true, AydnOutlinePanel = true }
     local hidden = {}
     pcall(function()
         if isfile and isfile(FILE) then
@@ -13275,12 +13438,18 @@ local initHide = function(makePanel, mkBtn, paint, loadPos)
         end)
     end
 
-    local panel, pbody = makePanel({
-        name = "HideTabs",
-        title = "HIDE TABS",
-        w = 210,
-        pos = loadPos("HideTabs", UDim2.fromOffset(500, 330)),
-    })
+    local container = Instance.new("Frame")
+    container.Name = "HideTabsBody"
+    container.BackgroundTransparency = 1
+    container.Size = UDim2.new(1, 0, 0, 0)
+    container.AutomaticSize = Enum.AutomaticSize.Y
+    container.LayoutOrder = 913
+    container.Visible = false
+    local cl = Instance.new("UIListLayout")
+    cl.Padding = UDim.new(0, 5)
+    cl.SortOrder = Enum.SortOrder.LayoutOrder
+    cl.Parent = container
+    local pbody = container
 
     local function hubGuis()
         local host = (_G.AYDN_GuiHost and _G.AYDN_GuiHost()) or game:GetService("CoreGui")
@@ -13365,15 +13534,1873 @@ local initHide = function(makePanel, mkBtn, paint, loadPos)
     end
 
     task.spawn(function()
-        while panel.Parent do
+        while g.Parent do
             pcall(applyAll)
-            pcall(rebuild)
+            if container.Visible then pcall(rebuild) end
             task.wait(0.5)
         end
+    end)
+    -- mount into the AYDN SETTINGS scroll as a collapsible "HIDE TABS" section
+    task.spawn(function()
+        local scroll
+        for _ = 1, 900 do
+            local set = g:FindFirstChild("Settings")
+            scroll = set and set:FindFirstChild("Scroll", true)
+            if scroll then break end
+            task.wait(0.1)
+        end
+        if not scroll or scroll:FindFirstChild("HideTabsBtn") then return end
+        local hb = mkBtn("HIDE TABS", scroll)
+        hb.Name = "HideTabsBtn"
+        hb.LayoutOrder = 912
+        local function paintHead() hb.Text = container.Visible and "HIDE TABS  [-]" or "HIDE TABS  [+]" end
+        hb.MouseButton1Click:Connect(function()
+            container.Visible = not container.Visible
+            paintHead()
+            if container.Visible then pcall(rebuild) end
+        end)
+        paintHead()
+        container.Parent = scroll
     end)
 end
 initHide(makePanel, mkBtn, paint, loadPos)
 end
+
+-- ===========================================================================
+-- ===========================================================================
+-- AYDN (round 25): AYDN INVIS -- the standalone invis GUI is now IN the hub.
+-- The whole invisibility controller was ported 1:1 out of the elysium invis
+-- standalone and lives behind its own panel, named AYDN INVIS:
+--   * INVIS toggle button (manual invis on/off)
+--   * STATUS row (active / waiting / stopped / stealing / controller error)
+--   * DEPTH slider    (how far the hidden root sinks, .5 - 10)
+--   * ROTATION slider (tilt of the hidden root, 180 - 360)
+--   * INVIS DELAY slider (delay before auto-on-steal kicks in, 0 - 3s)
+--   * AUTO ON STEAL toggle (invis while stealing, off when done)
+--   * AUTO ROTATE toggle (picks the best tilt automatically)
+--   * RECOVER LAGBACK toggle (follows a lagback and stays hidden)
+--   * TOGGLE KEY row (optional keybind, right-click to clear)
+-- The controller itself is unchanged, 1:1: clone-root swap, pose freeze,
+-- shadow animation mirroring, lagback recovery, anti-die, auto rotate,
+-- movement leases, restart-when-standing, local invis preview API.
+-- Hub integration:
+--   * settings live in Config.InvisSettings and save with EliteHub.json
+--   * the panel is a normal hub panel (makePanel: draggable, minimizable,
+--     position saved) named "Invis", so HIDE TABS and the picture theme
+--     leave it alone (both exclude-lists already carried the name)
+--   * while the AYDN TP ENGINE runs (_G.AYDN_TP_ACTIVE), invis parks itself
+--     on a movement lease -- the engine swaps and pins the REAL
+--     HumanoidRootPart and the invis clone-root trick must not fight it;
+--     when the engine stops, invis auto-resumes (or AUTO ON STEAL picks it
+--     up the moment the Stealing attribute is set)
+--   * INSTANT RESET ducks the controller for its 4s window (the controller
+--     turns itself off and waits, like it does for the elysium resetter)
+--   * the GUI + controller + preview are each pcall-wrapped: even if the
+--     controller fails, the panel still shows and the status row prints the
+--     exact error (also visible in the F9 console)
+-- Other scripts can still drive it:
+--   _G.AYDN_InvisStart / _G.AYDN_InvisStop / _G.AYDN_InvisToggle
+--   _G.AYDN_SetInvisManual(bool) / _G.AYDN_InvisIsActive
+--   _G.AYDN_InvisGetRealRoot / _G.AYDN_InvisGetVisibleRoot
+--   _G.AYDN_InvisDepthSync / _G.AYDN_InvisSync
+--   _G.AYDN_InvisPreviewStart / _G.AYDN_InvisPreviewStop
+--   (+ the Elysium* globals from the standalone keep working as aliases)
+-- ===========================================================================
+-- ===========================================================================
+print("[AYDN Invis] round 25 booting...")
+do
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+local LocalPlayer = Players.LocalPlayer
+if not LocalPlayer then
+    local waitedFor = 0
+    while not LocalPlayer and waitedFor < 20 do
+        task.wait(0.25)
+        waitedFor = waitedFor + 0.25
+        LocalPlayer = Players.LocalPlayer
+    end
+end
+if not LocalPlayer then
+    warn("[AYDN Invis] no LocalPlayer after 20s - invis skipped, the rest of the hub keeps loading")
+end
+-- AYDN: NO early return here (the standalone did that, but inside the hub a
+-- return would kill the whole script) -- everything below is guarded by
+-- `if LocalPlayer then` and the rest of the hub loads regardless
+if LocalPlayer then
+
+-- ////////////////////////////////////////////////////////////////////////////
+-- Settings (Config.InvisSettings -- saved with the hub's EliteHub.json)
+-- ////////////////////////////////////////////////////////////////////////////
+local IV = Config.InvisSettings
+if type(IV) ~= "table" then
+    IV = {}
+    Config.InvisSettings = IV
+end
+IV.SinkSliderValue = math.clamp(tonumber(IV.SinkSliderValue) or 7, 0.5, 10)
+IV.InvisStealAngle = math.clamp(math.floor(tonumber(IV.InvisStealAngle) or 180), 180, 360)
+IV.AutoInvisDuringSteal = IV.AutoInvisDuringSteal ~= false
+IV.InvisAutoRotate = IV.InvisAutoRotate == true
+IV.InvisRecoverLagback = IV.InvisRecoverLagback ~= false
+IV.InvisAutoDelaySeconds = math.clamp(tonumber(IV.InvisAutoDelaySeconds) or 0.1, 0, 3)
+if type(IV.InvisStealKey) ~= "string" or IV.InvisStealKey == "" then
+    IV.InvisStealKey = "NONE"
+end
+local function save()
+    pcall(function()
+        if type(_G.EliteSaveSettings) == "function" then
+            _G.EliteSaveSettings()
+        end
+    end)
+end
+
+local function notifyToast(title, text, duration)
+    pcall(function()
+        game:GetService("StarterGui"):SetCore("SendNotification", {
+            Title = title,
+            Text = text,
+            Duration = duration or 3,
+        })
+    end)
+end
+
+-- ////////////////////////////////////////////////////////////////////////////
+-- THE PANEL -- built FIRST (the v3 lesson: even if the controller below
+-- errors, the panel still appears and the status row prints the error)
+-- ////////////////////////////////////////////////////////////////////////////
+do
+    local panelOk, panelErr = pcall(function()
+        local invPanel, invBody = makePanel({
+            name = "Invis",
+            title = "AYDN INVIS",
+            w = 210,
+            pos = loadPos("Invis", UDim2.fromOffset(16, 570)),
+        })
+
+        local order = 0
+        local function nextOrder()
+            order = order + 1
+            return order
+        end
+
+        -- 1) main invis toggle button
+        local mainBtn = mkBtn("INVIS: OFF", invBody)
+        mainBtn.LayoutOrder = nextOrder()
+        local function syncInvisButton()
+            if not mainBtn.Parent then
+                return
+            end
+            local on = _G.AYDN_InvisActive == true
+            setOnLook(mainBtn, on)
+            mainBtn.Text = on and "INVIS: ON" or "INVIS: OFF"
+        end
+        syncInvisButton()
+        -- publish() in the controller calls this on every state change; the
+        -- AYDN setter also keeps the Elysium alias pointed at the same fn
+        if type(_G.AYDN_SetInvisBtnSync) == "function" then
+            pcall(_G.AYDN_SetInvisBtnSync, syncInvisButton)
+        else
+            -- controller has not registered its setter yet (panel builds
+            -- first) -- park the fn where publish() looks, both names
+            _G.AYDN_InvisButtonSync = syncInvisButton
+            _G.Elysium_InvisButtonSync = syncInvisButton
+        end
+        mainBtn.MouseButton1Click:Connect(function()
+            task.spawn(function()
+                local wantEnabled = _G.AYDN_InvisActive ~= true
+                if type(_G.AYDN_SetInvisManual) == "function" then
+                    pcall(_G.AYDN_SetInvisManual, wantEnabled)
+                elseif type(_G.ElysiumSetInvisManual) == "function" then
+                    pcall(_G.ElysiumSetInvisManual, wantEnabled)
+                end
+                syncInvisButton()
+                if wantEnabled and _G.AYDN_InvisActive ~= true
+                    and LocalPlayer:GetAttribute("Stealing") ~= true then
+                    notifyToast("AYDN Invis", "Start stealing a brainrot first.", 3)
+                end
+            end)
+        end)
+
+        -- 2) status row
+        local statusLabel = Instance.new("TextLabel")
+        statusLabel.Size = UDim2.new(1, 0, 0, 12)
+        statusLabel.BackgroundTransparency = 1
+        statusLabel.Font = Enum.Font.Gotham
+        statusLabel.TextSize = 9
+        statusLabel.TextColor3 = COL_MUTED
+        statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+        statusLabel.Text = "STATUS: OFF"
+        statusLabel.LayoutOrder = nextOrder()
+        statusLabel.Parent = invBody
+        task.spawn(function()
+            while statusLabel.Parent do
+                if _G.AYDN_InvisLoadError then
+                    statusLabel.TextColor3 = Color3.fromRGB(255, 90, 90)
+                    statusLabel.Text = "CONTROLLER ERROR (F9): "
+                        .. string.sub(tostring(_G.AYDN_InvisLoadError), 1, 130)
+                else
+                    local parts = {}
+                    if _G.AYDN_InvisActive == true then
+                        statusLabel.TextColor3 = COL_TEXT
+                        table.insert(parts, "ACTIVE")
+                    else
+                        statusLabel.TextColor3 = COL_MUTED
+                        table.insert(parts, "OFF")
+                    end
+                    if _G.AYDN_InvisStatus == "waiting_standing" then
+                        table.insert(parts, "WAITING")
+                    end
+                    if LocalPlayer:GetAttribute("Stealing") == true then
+                        table.insert(parts, "STEALING")
+                    end
+                    statusLabel.Text = "STATUS: " .. table.concat(parts, "  |  ")
+                end
+                task.wait(0.2)
+            end
+        end)
+
+        -- 3) sliders (hub mkSlide style: label above, bar below, own drag set)
+        local sliders = {}
+        local function mkSliderRow(labelText, minV, maxV, getV, setV, commit, fmt)
+            local hold = Instance.new("Frame")
+            hold.Size = UDim2.new(1, 0, 0, 30)
+            hold.BackgroundTransparency = 1
+            hold.LayoutOrder = nextOrder()
+            hold.Parent = invBody
+            local lab = Instance.new("TextLabel")
+            lab.Size = UDim2.new(1, 0, 0, 12)
+            lab.BackgroundTransparency = 1
+            lab.TextColor3 = COL_MUTED
+            lab.Font = Enum.Font.GothamMedium
+            lab.TextSize = 9
+            lab.TextXAlignment = Enum.TextXAlignment.Left
+            lab.Parent = hold
+            local sbar = Instance.new("Frame")
+            sbar.Size = UDim2.new(1, 0, 0, 5)
+            sbar.Position = UDim2.fromOffset(0, 17)
+            sbar.BackgroundColor3 = Color3.fromRGB(36, 36, 42)
+            sbar.BorderSizePixel = 0
+            sbar.Parent = hold
+            uiCorner(sbar, 99)
+            local sfill = Instance.new("Frame")
+            sfill.Size = UDim2.new(0.5, 0, 1, 0)
+            sfill.BackgroundColor3 = COL_ACCENT
+            sfill.BorderSizePixel = 0
+            sfill.Parent = sbar
+            uiCorner(sfill, 99)
+            local dragging = false
+            -- paint = UI only (label + fill); apply = paint + setV (drag);
+            -- the 0.1s repaint loop paints ONLY, so it can never spam the
+            -- config save -- saving happens once, on drag release
+            local function paint(v)
+                v = math.clamp(tonumber(v) or minV, minV, maxV)
+                lab.Text = labelText .. ": " .. fmt(v)
+                sfill.Size = UDim2.new((v - minV) / math.max(0.001, maxV - minV), 0, 1, 0)
+            end
+            local function apply(v)
+                v = math.clamp(tonumber(v) or minV, minV, maxV)
+                setV(v)
+                paint(v)
+            end
+            paint(getV())
+            sbar.InputBegan:Connect(function(i)
+                if i.UserInputType == Enum.UserInputType.MouseButton1
+                    or i.UserInputType == Enum.UserInputType.Touch then
+                    dragging = true
+                    local rel = math.clamp((i.Position.X - sbar.AbsolutePosition.X)
+                        / math.max(1, sbar.AbsoluteSize.X), 0, 1)
+                    apply(minV + (maxV - minV) * rel)
+                end
+            end)
+            local row = {
+                apply = apply,
+                paint = paint,
+                bar = sbar,
+                isDrag = function() return dragging end,
+                setDrag = function(v) dragging = v end,
+                minV = minV,
+                maxV = maxV,
+                getV = getV,
+                commit = commit,
+            }
+            sliders[#sliders + 1] = row
+            -- live repaint: AUTO ROTATE rewrites ROTATION from the controller
+            task.spawn(function()
+                while hold.Parent do
+                    local current = tonumber(getV())
+                    if current and not dragging then
+                        pcall(paint, math.clamp(current, minV, maxV))
+                    end
+                    task.wait(0.1)
+                end
+            end)
+            return row
+        end
+        UserInputService.InputChanged:Connect(function(i)
+            if i.UserInputType ~= Enum.UserInputType.MouseMovement
+                and i.UserInputType ~= Enum.UserInputType.Touch then
+                return
+            end
+            for _, sl in ipairs(sliders) do
+                if sl.isDrag() then
+                    local rel = math.clamp((i.Position.X - sl.bar.AbsolutePosition.X)
+                        / math.max(1, sl.bar.AbsoluteSize.X), 0, 1)
+                    sl.apply(sl.minV + (sl.maxV - sl.minV) * rel)
+                end
+            end
+        end)
+        UserInputService.InputEnded:Connect(function(i)
+            if i.UserInputType == Enum.UserInputType.MouseButton1
+                or i.UserInputType == Enum.UserInputType.Touch then
+                for _, sl in ipairs(sliders) do
+                    if sl.isDrag() then
+                        sl.setDrag(false)
+                        -- one save per drag, on release (never per frame)
+                        if sl.commit then pcall(sl.commit) end
+                        save()
+                    end
+                end
+            end
+        end)
+
+        local function depthSync()
+            if type(_G.AYDN_InvisDepthSync) == "function" then
+                pcall(_G.AYDN_InvisDepthSync)
+            elseif type(_G.ElysiumInvisDepthSync) == "function" then
+                pcall(_G.ElysiumInvisDepthSync)
+            end
+        end
+        mkSliderRow("DEPTH", 0.5, 10,
+            function() return tonumber(IV.SinkSliderValue) or 7 end,
+            function(v)
+                IV.SinkSliderValue = math.floor(v * 10 + 0.5) / 10
+                depthSync()
+            end,
+            nil,
+            function(v) return string.format("%.1f", v) end)
+        mkSliderRow("ROTATION", 180, 360,
+            function() return tonumber(IV.InvisStealAngle) or 180 end,
+            function(v)
+                IV.InvisStealAngle = math.floor(v + 0.5)
+                depthSync()
+            end,
+            nil,
+            function(v) return string.format("%d", v) end)
+        mkSliderRow("INVIS DELAY", 0, 3,
+            function() return tonumber(IV.InvisAutoDelaySeconds) or 0.1 end,
+            function(v)
+                IV.InvisAutoDelaySeconds = math.floor(v * 100 + 0.5) / 100
+            end,
+            nil,
+            function(v) return (string.format("%.2f", v):gsub("0+$", ""):gsub("%.$", "")) .. "s" end)
+
+        -- 4) toggles
+        local function addToggle(title, key)
+            local b = mkBtn(title, invBody)
+            b.LayoutOrder = nextOrder()
+            local function refresh()
+                local on = IV[key] == true
+                setOnLook(b, on)
+                b.Text = title .. ": " .. (on and "ON" or "OFF")
+            end
+            b.MouseButton1Click:Connect(function()
+                IV[key] = not (IV[key] == true)
+                depthSync()
+                refresh()
+                save()
+            end)
+            refresh()
+            return b
+        end
+        addToggle("AUTO ON STEAL", "AutoInvisDuringSteal")
+        addToggle("AUTO ROTATE", "InvisAutoRotate")
+        addToggle("RECOVER LAGBACK", "InvisRecoverLagback")
+
+        -- 5) keybind row (click = listen, right-click = clear)
+        local kbRow = Instance.new("Frame")
+        kbRow.Size = UDim2.new(1, 0, 0, 22)
+        kbRow.BackgroundTransparency = 1
+        kbRow.LayoutOrder = nextOrder()
+        kbRow.Parent = invBody
+        local kbLbl = Instance.new("TextLabel")
+        kbLbl.BackgroundTransparency = 1
+        kbLbl.Size = UDim2.new(0.5, 0, 1, 0)
+        kbLbl.Font = Enum.Font.GothamMedium
+        kbLbl.TextSize = 9
+        kbLbl.TextColor3 = COL_MUTED
+        kbLbl.TextXAlignment = Enum.TextXAlignment.Left
+        kbLbl.Text = "TOGGLE KEY"
+        kbLbl.Parent = kbRow
+        local kbBtn = Instance.new("TextButton")
+        kbBtn.Size = UDim2.new(0.42, 0, 1, 0)
+        kbBtn.Position = UDim2.new(0.58, 0, 0, 0)
+        kbBtn.BackgroundColor3 = COL_OFF
+        kbBtn.AutoButtonColor = false
+        kbBtn.Font = Enum.Font.GothamMedium
+        kbBtn.TextSize = 9
+        kbBtn.TextColor3 = COL_TEXT
+        kbBtn.Text = tostring(IV.InvisStealKey or "NONE")
+        kbBtn.Parent = kbRow
+        uiCorner(kbBtn, 8)
+        uiStroke(kbBtn)
+
+        local keybindListening = false
+        local function kbRefresh()
+            kbBtn.Text = tostring(IV.InvisStealKey or "NONE")
+            setOnLook(kbBtn, keybindListening)
+        end
+        kbBtn.MouseButton1Click:Connect(function()
+            if keybindListening then
+                keybindListening = false
+                kbRefresh()
+                return
+            end
+            keybindListening = true
+            kbBtn.Text = "..."
+            setOnLook(kbBtn, true)
+        end)
+        kbBtn.MouseButton2Click:Connect(function()
+            IV.InvisStealKey = "NONE"
+            keybindListening = false
+            save()
+            kbRefresh()
+        end)
+        UserInputService.InputBegan:Connect(function(input, processed)
+            if keybindListening then
+                if input.UserInputType ~= Enum.UserInputType.Keyboard then
+                    return
+                end
+                local focused = nil
+                pcall(function()
+                    focused = UserInputService:GetFocusedTextBox()
+                end)
+                if focused then
+                    return
+                end
+                if input.KeyCode == Enum.KeyCode.Escape then
+                    keybindListening = false
+                    kbRefresh()
+                    return
+                end
+                local keyName
+                if input.KeyCode == Enum.KeyCode.Backspace
+                    or input.KeyCode == Enum.KeyCode.Delete
+                    or input.KeyCode == Enum.KeyCode.Unknown then
+                    keyName = "NONE"
+                else
+                    keyName = input.KeyCode.Name
+                end
+                IV.InvisStealKey = keyName
+                keybindListening = false
+                save()
+                kbRefresh()
+                return
+            end
+            -- keybind activation
+            if processed then
+                return
+            end
+            if input.UserInputType ~= Enum.UserInputType.Keyboard then
+                return
+            end
+            local focused = nil
+            pcall(function()
+                focused = UserInputService:GetFocusedTextBox()
+            end)
+            if focused then
+                return
+            end
+            local wanted = IV.InvisStealKey
+            if not wanted or wanted == "NONE" then
+                return
+            end
+            if input.KeyCode.Name == wanted then
+                if type(_G.AYDN_InvisToggle) == "function" then
+                    task.spawn(function()
+                        pcall(_G.AYDN_InvisToggle)
+                    end)
+                elseif type(_G.ElysiumInvisToggle) == "function" then
+                    task.spawn(function()
+                        pcall(_G.ElysiumInvisToggle)
+                    end)
+                end
+            end
+        end)
+        task.spawn(function()
+            while kbBtn.Parent do
+                if not keybindListening then
+                    kbRefresh()
+                end
+                task.wait(0.5)
+            end
+        end)
+    end)
+    if not panelOk then
+        warn("[AYDN Invis] PANEL FAILED: " .. tostring(panelErr))
+        pcall(function()
+            game:GetService("StarterGui"):SetCore("SendNotification", {
+                Title = "AYDN Invis",
+                Text = "Panel failed - check F9: " .. tostring(panelErr),
+                Duration = 5,
+            })
+        end)
+    end
+end
+
+-- ////////////////////////////////////////////////////////////////////////////
+-- INVIS CONTROLLER (pcall-wrapped: any error lands in the panel status row
+-- + F9 console instead of silently killing the script)
+-- ////////////////////////////////////////////////////////////////////////////
+local ctrlOk, ctrlErr = pcall(function()
+    -- state (original obfuscated names: aw/az/ay/aA..aS)
+    local active = false                 -- aw
+    local lastStealChange = -math.huge   -- ax
+    local realRoot                       -- az (hidden root, parked in the camera)
+    local visibleRoot                    -- ay (clone root that stays in the character)
+    local originalHipHeight              -- aA
+    local originalBreakJoints            -- aB
+    local deathStateDisabled = false     -- aC
+    local characterHeight = 0            -- aD
+    local lastHiddenPosition             -- aE
+    local connections = {}               -- aF
+    local poseAnimation, poseTrack, poseAnimator, poseStoppedConn -- aH/aI/aJ/aK
+    local shadowModel, shadowAnimator, sourceAnimator -- aL/aM/aN
+    local shadowJoints = {}              -- aO
+    local shadowConns = {}               -- aP
+    local shadowTracks = {}              -- aQ
+    local shadowTrackSeen = {}           -- aR
+    local shadowSyncCounter = 0          -- aS
+
+    local POSE_HOLD_TIME = 0.8           -- ap
+    local POSE_ANIMATION = [[http=52E4B792-A760-4861-A2F1-E8D025DA910F&12334BC0-59C9-4397-A418-E6F6B91918B3&DBBB80B3-B171-42AF-9183-2D7E986CB6DF&9D62FD73-2CD4-4432-AD1F-7B0621F60FDE&F57F8527-8E86-4A90-8F8C-A99C8D78C57C&824365C2-3AD4-40D7-B01C-560A55E94D53&id=99304685759272]]
+
+    local function notify(message)
+        warn("[AYDN Invis] " .. tostring(message))
+    end
+
+    -- hidden parent for the shadow rig (hub host first, same idea as core.GetHui)
+    local hiddenParent
+    local function getHui()
+        if hiddenParent and hiddenParent.Parent then
+            return hiddenParent
+        end
+        local okHost, ui = pcall(function()
+            if type(_G.AYDN_GuiHost) == "function" then
+                return _G.AYDN_GuiHost()
+            end
+            return nil
+        end)
+        if okHost and ui then
+            hiddenParent = ui
+            return ui
+        end
+        local coreGui = game:GetService("CoreGui")
+        local ok = pcall(function()
+            local probe = Instance.new("Folder")
+            probe.Parent = coreGui
+            probe:Destroy()
+        end)
+        if ok then
+            hiddenParent = coreGui
+            return coreGui
+        end
+        hiddenParent = LocalPlayer:WaitForChild("PlayerGui")
+        return hiddenParent
+    end
+
+    local function publish(enabled)
+        _G.AYDN_InvisActive = enabled
+        _G.ElysiumInvisActive = enabled
+        _G.AYDN_invisibleStealEnabled = enabled
+        _G.invisibleStealEnabled = enabled
+        _G.AYDN_InvisStatus = enabled and "active" or "stopped"
+        _G.ElysiumInvisStatus = _G.AYDN_InvisStatus
+        if _G.AYDN_InvisButtonSync then
+            pcall(_G.AYDN_InvisButtonSync, enabled)
+        end
+        if _G.Elysium_InvisButtonSync then
+            pcall(_G.Elysium_InvisButtonSync, enabled)
+        end
+    end
+
+    -- options bound to Config.InvisSettings (original donor option factory)
+    local function numberOption(key, default, min, max)
+        local control = {}
+        control.Min = min
+        control.Max = max
+        control.Default = default
+        setmetatable(control, {
+            __index = function(_, property)
+                if property == "Value" then
+                    return math.clamp(tonumber(IV[key]) or default, min, max)
+                end
+            end,
+        })
+        function control:SetValue(value)
+            IV[key] = math.clamp(tonumber(value) or default, min, max)
+            if _G.AYDN_InvisDepthSync then
+                _G.AYDN_InvisDepthSync()
+            end
+        end
+        return control
+    end
+
+    local function boolOption(key, default)
+        if IV[key] == nil then
+            IV[key] = default == true
+        end
+        local control = {}
+        setmetatable(control, {
+            __index = function(_, property)
+                if property == "Enabled" then
+                    return IV[key] == true
+                end
+            end,
+        })
+        function control:Toggle(value)
+            IV[key] = value == true
+            pcall(save)
+        end
+        return control
+    end
+
+    local depthOption = numberOption("SinkSliderValue", 7, 0.5, 10)         -- Depth
+    local rotationOption = numberOption("InvisStealAngle", 180, 180, 360)   -- Rotation
+    local autoOnStealOption = boolOption("AutoInvisDuringSteal", true)      -- Auto on steal
+    local autoRotateOption = boolOption("InvisAutoRotate", false)           -- Auto rotate
+    local recoverLagbackOption = boolOption("InvisRecoverLagback", true)    -- Recover lagback
+
+    -- AYDN integration: busy while the elysium drop-fling is active, while
+    -- the AYDN TP engine is running, or while a quantum-clone swap is in
+    -- flight -- none of those must fight the hidden-root physics
+    local function isBusy()
+        return _G.ElysiumDropFlingActive == true
+            or _G.AYDN_TP_ACTIVE == true
+            or _G.isCloning == true
+    end
+
+    -- Rotation angle: manual slider value, or the best tilt when auto rotate is on
+    local function currentAngle()
+        if not autoRotateOption.Enabled then
+            return rotationOption.Value
+        end
+        local halfDepth = depthOption.Value * 0.5
+        if characterHeight <= 0 or characterHeight <= halfDepth then
+            return 180
+        end
+        return math.clamp(180 + math.deg(math.asin(1 - halfDepth / characterHeight)) + 15, 180, 270)
+    end
+
+    local function clearConnections()
+        for _, connection in pairs(connections) do
+            connection:Disconnect()
+        end
+        table.clear(connections)
+    end
+
+    local function measureHeight(character)
+        local minY, maxY = math.huge, -math.huge
+        for _, part in ipairs(character:GetDescendants()) do
+            if part:IsA("BasePart") and part ~= visibleRoot then
+                minY = math.min(minY, part.Position.Y - part.Size.Y / 2)
+                maxY = math.max(maxY, part.Position.Y + part.Size.Y / 2)
+            end
+        end
+        characterHeight = math.max(maxY - minY, 0)
+    end
+
+    local function antiDie(humanoid)
+        originalBreakJoints = humanoid.BreakJointsOnDeath
+        deathStateDisabled = true
+        humanoid.BreakJointsOnDeath = false
+        humanoid:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
+        connections[#connections + 1] = humanoid:GetPropertyChangedSignal("Health"):Connect(function()
+            if humanoid.Health <= 0 then
+                humanoid.Health = humanoid.MaxHealth
+            end
+        end)
+    end
+
+    local function removeDoubleRig(character)
+        local existing = character:FindFirstChild("DoubleRig")
+        if existing then
+            existing:Destroy()
+        end
+        connections[#connections + 1] = character.ChildAdded:Connect(function(child)
+            if child.Name == "DoubleRig" then
+                task.defer(child.Destroy, child)
+            end
+        end)
+    end
+
+    -- reparent trick so root part moves do not fire character-level detection
+    local function swapModel(character, callback)
+        local model = Instance.new("Model")
+        character.Parent = model
+        local ok, err = pcall(callback)
+        character.Parent = workspace
+        model:Destroy()
+        if not ok then
+            warn("invisible swap failed:", err)
+        end
+        return ok
+    end
+
+    local function rebind(character, oldRoot, newRoot)
+        if not oldRoot then
+            return
+        end
+        for _, object in ipairs(character:GetDescendants()) do
+            if object:IsA("Motor6D") or object:IsA("Weld") then
+                if object.Part0 == oldRoot then
+                    object.Part0 = newRoot
+                end
+                if object.Part1 == oldRoot then
+                    object.Part1 = newRoot
+                end
+            elseif object:IsA("Constraint") then
+                local attachment0 = object.Attachment0
+                local attachment1 = object.Attachment1
+                local rebound0 = attachment0 and attachment0.Parent == oldRoot
+                    and newRoot:FindFirstChild(attachment0.Name) or nil
+                local rebound1 = attachment1 and attachment1.Parent == oldRoot
+                    and newRoot:FindFirstChild(attachment1.Name) or nil
+                if rebound0 and rebound0:IsA("Attachment") then
+                    object.Attachment0 = rebound0
+                end
+                if rebound1 and rebound1:IsA("Attachment") then
+                    object.Attachment1 = rebound1
+                end
+            end
+        end
+    end
+
+    local function doClone(character, humanoid)
+        local rootPart = character:FindFirstChild("HumanoidRootPart")
+        if not rootPart then
+            return false
+        end
+        originalHipHeight = humanoid.HipHeight
+        realRoot = rootPart
+        local velocity = rootPart.AssemblyLinearVelocity
+        local ok = swapModel(character, function()
+            local clone = rootPart:Clone()
+            for _, child in ipairs(clone:GetDescendants()) do
+                if child:IsA("WeldConstraint") or child:IsA("JointInstance") then
+                    child:Destroy()
+                end
+            end
+            clone.Parent = character
+            rootPart.Parent = workspace.CurrentCamera
+            clone.CFrame = rootPart.CFrame
+            character.PrimaryPart = clone
+            rebind(character, rootPart, clone)
+            visibleRoot = clone
+        end)
+        if visibleRoot then
+            visibleRoot.AssemblyLinearVelocity = velocity
+        end
+        return ok and visibleRoot ~= nil and rootPart.Parent ~= nil
+    end
+
+    local function revertClone()
+        local character = LocalPlayer.Character
+        local oldReal, oldVisible = realRoot, visibleRoot
+        realRoot, visibleRoot = nil, nil
+        if not character then
+            if oldVisible then
+                oldVisible:Destroy()
+            end
+            return
+        end
+        if not oldReal or not oldReal.Parent then
+            if oldVisible then
+                oldVisible:Destroy()
+            end
+            notify("Lost the real root, respawn to fix")
+            if character.Parent ~= workspace then
+                character.Parent = workspace
+            end
+            return
+        end
+        local restoreCFrame = oldVisible and oldVisible.Parent
+            and oldVisible.CFrame or oldReal.CFrame
+        local restoreVelocity = oldVisible and oldVisible.Parent
+            and oldVisible.AssemblyLinearVelocity or Vector3.zero
+        swapModel(character, function()
+            oldReal.Parent = character
+            character.PrimaryPart = oldReal
+            rebind(character, oldVisible, oldReal)
+            oldReal.CFrame = restoreCFrame
+            oldReal.CanCollide = true
+        end)
+        oldReal.AssemblyLinearVelocity = restoreVelocity
+        if oldVisible then
+            oldVisible:Destroy()
+        end
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        if humanoid then
+            if originalHipHeight then
+                humanoid.HipHeight = originalHipHeight
+            end
+            if originalBreakJoints ~= nil then
+                humanoid.BreakJointsOnDeath = originalBreakJoints
+            end
+            if deathStateDisabled then
+                humanoid:SetStateEnabled(Enum.HumanoidStateType.Dead, true)
+            end
+        end
+        originalBreakJoints, deathStateDisabled = nil, false
+    end
+
+    local function holdPoseTrack(track)
+        if track.Length > 0 then
+            track.TimePosition = POSE_HOLD_TIME
+        end
+        track:Play(0, 1, 0)
+        task.spawn(function()
+            local started = os.clock()
+            while track.Length <= 0 and os.clock() - started < 5 do
+                task.wait()
+            end
+            if track == poseTrack then
+                track.TimePosition = POSE_HOLD_TIME
+                track:AdjustSpeed(0)
+            end
+        end)
+    end
+
+    local function dropShadow()
+        for _, connection in pairs(shadowConns) do
+            connection:Disconnect()
+        end
+        table.clear(shadowConns)
+        if shadowModel then
+            shadowModel:Destroy()
+        end
+        shadowModel, shadowAnimator, sourceAnimator = nil, nil, nil
+        table.clear(shadowJoints)
+        table.clear(shadowTracks)
+        table.clear(shadowTrackSeen)
+    end
+
+    local function stopPose()
+        dropShadow()
+        if poseStoppedConn then
+            poseStoppedConn:Disconnect()
+            poseStoppedConn = nil
+        end
+        if poseTrack then
+            poseTrack:Stop(0)
+            poseTrack:Destroy()
+            poseTrack = nil
+        end
+        if poseAnimation then
+            poseAnimation:Destroy()
+            poseAnimation = nil
+        end
+        poseAnimator = nil
+    end
+
+    local function playPose(humanoid)
+        local animator = humanoid:FindFirstChildOfClass("Animator")
+        if not animator then
+            return
+        end
+        if poseAnimator ~= animator then
+            stopPose()
+            local animation = Instance.new("Animation")
+            animation.AnimationId = POSE_ANIMATION
+            local track = animator:LoadAnimation(animation)
+            track.Priority = Enum.AnimationPriority.Action4
+            track.Looped = true
+            poseAnimation, poseTrack, poseAnimator = animation, track, animator
+            poseStoppedConn = track.Stopped:Connect(function()
+                if track == poseTrack then
+                    holdPoseTrack(track)
+                end
+            end)
+        end
+        if not poseTrack.IsPlaying then
+            holdPoseTrack(poseTrack)
+        end
+    end
+
+    local function hideRealRoot(character)
+        local primary = character.PrimaryPart
+        if not realRoot or not primary then
+            return
+        end
+        realRoot.CFrame = (primary.CFrame - Vector3.new(0, depthOption.Value * 0.5, 0))
+            * CFrame.Angles(math.rad(currentAngle()), 0, 0)
+        realRoot.AssemblyLinearVelocity = primary.AssemblyLinearVelocity
+        realRoot.CanCollide = false
+    end
+
+    -- mirror rig: transparent copy of the character whose Animator replays the
+    -- real animations, so the hidden root still animates for the server
+    local function buildShadow(character, humanoid)
+        local shadowParts = {}
+        local model = Instance.new("Model")
+
+        local function partFor(sourcePart)
+            local cached = shadowParts[sourcePart.Name]
+            if cached then
+                return cached
+            end
+            local part = Instance.new("Part")
+            part.Name = sourcePart.Name
+            part.Size = sourcePart.Size
+            part.CFrame = sourcePart.CFrame
+            part.Transparency = 1
+            part.CanCollide = false
+            part.CanQuery = false
+            part.CanTouch = false
+            part.Massless = true
+            part.Anchored = sourcePart.Name == "HumanoidRootPart"
+            part.Parent = model
+            shadowParts[sourcePart.Name] = part
+            return part
+        end
+
+        local function attachmentFor(sourceAttachment)
+            local hostPart = partFor(sourceAttachment.Parent)
+            local existing = hostPart:FindFirstChild(sourceAttachment.Name)
+            if existing and existing:IsA("Attachment") then
+                return existing
+            end
+            local attachment = Instance.new("Attachment")
+            attachment.Name = sourceAttachment.Name
+            attachment.CFrame = sourceAttachment.CFrame
+            attachment.Parent = hostPart
+            return attachment
+        end
+
+        for _, object in ipairs(character:GetDescendants()) do
+            local created
+            if object:IsA("AnimationConstraint")
+                and object.IsKinematic
+                and object.Attachment0
+                and object.Attachment1
+                and object.Attachment1.Parent
+                and object.Attachment1.Parent.Parent == character
+            then
+                created = Instance.new("AnimationConstraint")
+                created.Attachment0 = attachmentFor(object.Attachment0)
+                created.Attachment1 = attachmentFor(object.Attachment1)
+                created.IsKinematic = true
+                created.Parent = created.Attachment1.Parent
+            elseif object:IsA("Motor6D")
+                and object.Part0
+                and object.Part1
+                and object.Part1.Parent == character
+            then
+                created = Instance.new("Motor6D")
+                created.Part0 = partFor(object.Part0)
+                created.Part1 = partFor(object.Part1)
+                created.C0, created.C1 = object.C0, object.C1
+                created.Parent = created.Part1
+            end
+            if created then
+                created.Name = object.Name
+                shadowJoints[#shadowJoints + 1] = { object, created }
+            end
+        end
+
+        local controller = Instance.new("AnimationController")
+        controller.Parent = model
+        local animator = Instance.new("Animator")
+        animator.Parent = controller
+        model.PrimaryPart = shadowParts.HumanoidRootPart
+        local worldModel = Instance.new("WorldModel")
+        model.Parent = worldModel
+        worldModel.Parent = getHui()
+        shadowModel, shadowAnimator = worldModel, animator
+        sourceAnimator = humanoid:FindFirstChildOfClass("Animator")
+    end
+
+    local function syncShadow()
+        local animator, targetAnimator = shadowAnimator, sourceAnimator
+        if not animator or not targetAnimator then
+            return
+        end
+        shadowSyncCounter = shadowSyncCounter + 1
+        for _, sourceTrack in ipairs(targetAnimator:GetPlayingAnimationTracks()) do
+            local sourceAnimation = sourceTrack.Animation
+            if sourceTrack ~= poseTrack and sourceAnimation and sourceAnimation.AnimationId ~= "" then
+                local mirrorTrack = shadowTracks[sourceTrack]
+                if not mirrorTrack then
+                    local mirrorAnimation = Instance.new("Animation")
+                    mirrorAnimation.AnimationId = sourceAnimation.AnimationId
+                    local loaded = animator:LoadAnimation(mirrorAnimation)
+                    mirrorAnimation:Destroy()
+                    loaded.Priority = sourceTrack.Priority
+                    loaded.Looped = sourceTrack.Looped
+                    loaded:Play(0, sourceTrack.WeightCurrent, sourceTrack.Speed)
+                    shadowTracks[sourceTrack] = loaded
+                    mirrorTrack = loaded
+                end
+                shadowTrackSeen[sourceTrack] = shadowSyncCounter
+                mirrorTrack:AdjustWeight(sourceTrack.WeightCurrent, 0)
+                mirrorTrack:AdjustSpeed(sourceTrack.Speed)
+                mirrorTrack.TimePosition = sourceTrack.TimePosition
+            end
+        end
+        for sourceTrack, mirrorTrack in pairs(shadowTracks) do
+            if shadowTrackSeen[sourceTrack] ~= shadowSyncCounter then
+                mirrorTrack:Stop(0)
+                mirrorTrack:Destroy()
+                shadowTracks[sourceTrack] = nil
+                shadowTrackSeen[sourceTrack] = nil
+            end
+        end
+    end
+
+    local function copyShadow()
+        for _, entry in ipairs(shadowJoints) do
+            entry[1].Transform = entry[2].Transform
+        end
+    end
+
+    local function recoverFromLagback(hiddenRoot, primary)
+        notify("Lagback detected, following it")
+        primary.CFrame = primary.CFrame.Rotation + hiddenRoot.Position
+            + Vector3.new(0, depthOption.Value * 0.5, 0)
+        primary.AssemblyLinearVelocity = Vector3.zero
+        hiddenRoot.AssemblyLinearVelocity = Vector3.zero
+    end
+
+    local function startLoop()
+        local jumpHeld = false
+        connections[#connections + 1] = UserInputService.InputBegan:Connect(function(input, processed)
+            if not processed and input.KeyCode == Enum.KeyCode.Space then
+                jumpHeld = true
+            end
+        end)
+        connections[#connections + 1] = UserInputService.InputEnded:Connect(function(input)
+            if input.KeyCode == Enum.KeyCode.Space then
+                jumpHeld = false
+            end
+        end)
+        connections[#connections + 1] = RunService.Heartbeat:Connect(function()
+            if not jumpHeld then
+                return
+            end
+            local character = LocalPlayer.Character
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            local primary = character and character.PrimaryPart
+            if humanoid and primary and humanoid.Health > 0 then
+                local velocity = primary.AssemblyLinearVelocity
+                primary.AssemblyLinearVelocity = Vector3.new(velocity.X, humanoid.JumpPower, velocity.Z)
+            end
+        end)
+
+        -- main physics loop: sink + rotate the hidden root under the visible one,
+        -- auto rotate, and lagback detection/recovery
+        local graceFrames = 5
+        local lastFrame = os.clock()
+        lastHiddenPosition = nil
+        connections[#connections + 1] = RunService.PreSimulation:Connect(function()
+            local character = LocalPlayer.Character
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            local hiddenRoot = realRoot
+            local primary = character and character.PrimaryPart
+            if not humanoid or humanoid.Health <= 0 or not hiddenRoot or not primary then
+                return
+            end
+            local now = os.clock()
+            local dt = now - lastFrame
+            lastFrame = now
+            if graceFrames > 0 then
+                graceFrames = graceFrames - 1
+                lastHiddenPosition = nil
+            elseif isBusy() or dt > 0.15 or now - lastStealChange < 1 then
+                lastHiddenPosition = nil
+            elseif lastHiddenPosition and recoverLagbackOption.Enabled then
+                local expected = 3 + hiddenRoot.AssemblyLinearVelocity.Magnitude * dt + 98.1 * dt * dt
+                if (hiddenRoot.Position - lastHiddenPosition).Magnitude > expected then
+                    recoverFromLagback(hiddenRoot, primary)
+                    graceFrames = 5
+                end
+            end
+            if visibleRoot then
+                visibleRoot.CanCollide = false
+            end
+            local angle = currentAngle()
+            if autoRotateOption.Enabled then
+                local rounded = math.floor(0.5 + angle)
+                if rotationOption.Value ~= rounded then
+                    rotationOption:SetValue(rounded)
+                end
+            end
+            hiddenRoot.CFrame = (primary.CFrame - Vector3.new(0, depthOption.Value * 0.5, 0))
+                * CFrame.Angles(math.rad(angle), 0, 0)
+            hiddenRoot.AssemblyLinearVelocity = primary.AssemblyLinearVelocity
+            hiddenRoot.CanCollide = false
+            lastHiddenPosition = hiddenRoot.Position
+        end)
+    end
+
+    local function startInvis()
+        if _G.ElysiumExtrasFlashPaused then
+            return
+        end
+        if active then
+            return
+        end
+        local character = LocalPlayer.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if not character or not humanoid or humanoid.Health <= 0 then
+            return
+        end
+        active = true
+        clearConnections()
+        antiDie(humanoid)
+        removeDoubleRig(character)
+        measureHeight(character)
+        if not doClone(character, humanoid) then
+            active = false
+            clearConnections()
+            revertClone()
+            return
+        end
+        hideRealRoot(character)
+        playPose(humanoid)
+        startLoop()
+        task.wait(0.05)
+        if not active then
+            return
+        end
+        if not shadowModel or sourceAnimator ~= humanoid:FindFirstChildOfClass("Animator") then
+            dropShadow()
+            buildShadow(character, humanoid)
+            shadowConns[#shadowConns + 1] = RunService.PreAnimation:Connect(syncShadow)
+            shadowConns[#shadowConns + 1] = RunService.PreSimulation:Connect(copyShadow)
+        end
+    end
+
+    local function turnOff()
+        stopPose()
+        local wasActive = active or realRoot ~= nil or visibleRoot ~= nil
+        active = false
+        clearConnections()
+        if not wasActive then
+            return
+        end
+        revertClone()
+        local character = LocalPlayer.Character
+        if character and character.Parent ~= workspace then
+            character.Parent = workspace
+        end
+        for _, child in ipairs(workspace.CurrentCamera:GetChildren()) do
+            if child:IsA("BasePart") and child.Name == "HumanoidRootPart" then
+                if character and not character:FindFirstChild("HumanoidRootPart") then
+                    child.Parent = character
+                    character.PrimaryPart = child
+                    child.CanCollide = true
+                else
+                    child:Destroy()
+                end
+            end
+        end
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if humanoid then
+            humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+        end
+    end
+
+    -- module (original "Invisible" donor module)
+    local invisibleModule = { Enabled = false }
+    invisibleModule.Name = "Invisible"
+
+    function invisibleModule:Toggle(value)
+        self.ToggleRevision = (self.ToggleRevision or 0) + 1
+        value = value == true
+        if self.Enabled == value then
+            return
+        end
+        self.Enabled = value
+        self.TransitionCount = (self.TransitionCount or 0) + 1
+        local ok, err = pcall(function()
+            if value then
+                startInvis()
+            else
+                turnOff()
+            end
+        end)
+        self.TransitionCount = math.max(0, self.TransitionCount - 1)
+        if not ok then
+            self.Enabled = false
+            publish(false)
+            notify(err)
+            return
+        end
+        if value and self.IsActive and not self.IsActive() then
+            self.Enabled = false
+        end
+        publish(self.Enabled)
+    end
+
+    invisibleModule.GetRealRoot = function()
+        return realRoot
+    end
+    invisibleModule.GetVisibleRoot = function()
+        return visibleRoot
+    end
+    invisibleModule.IsActive = function()
+        return active
+    end
+    invisibleModule.RefreshShadow = function()
+        if active then
+            dropShadow()
+            local character = LocalPlayer.Character
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            if character and humanoid then
+                buildShadow(character, humanoid)
+                shadowConns[#shadowConns + 1] = RunService.PreAnimation:Connect(syncShadow)
+                shadowConns[#shadowConns + 1] = RunService.PreSimulation:Connect(copyShadow)
+            end
+        end
+    end
+
+    -- respawn / removing / stealing handlers
+    LocalPlayer.CharacterAdded:Connect(function()
+        clearConnections()
+        stopPose()
+        for _, child in ipairs(workspace.CurrentCamera:GetChildren()) do
+            if child:IsA("BasePart") and child.Name == "HumanoidRootPart" then
+                child:Destroy()
+            end
+        end
+        if realRoot then
+            realRoot:Destroy()
+        end
+        if visibleRoot then
+            visibleRoot:Destroy()
+        end
+        realRoot, visibleRoot, active = nil, nil, false
+        if invisibleModule.Enabled then
+            invisibleModule:Toggle(false)
+        end
+    end)
+
+    LocalPlayer.CharacterRemoving:Connect(function(character)
+        if not (active or realRoot or visibleRoot) then
+            return
+        end
+        stopPose()
+        clearConnections()
+        if realRoot then
+            realRoot.Parent = character
+        end
+        if visibleRoot then
+            visibleRoot:Destroy()
+        end
+        realRoot, visibleRoot, active = nil, nil, false
+    end)
+
+    -- AUTO ON STEAL: toggles invis while the Stealing attribute is set
+    LocalPlayer:GetAttributeChangedSignal("Stealing"):Connect(function()
+        lastStealChange = os.clock()
+        if not LocalPlayer:GetAttribute("Stealing") then
+            if invisibleModule.Enabled then
+                invisibleModule:Toggle(false)
+            end
+            return
+        end
+        if not autoOnStealOption.Enabled or invisibleModule.Enabled then
+            return
+        end
+        task.wait(math.clamp(tonumber(IV.InvisAutoDelaySeconds) or 0.1, 0, 3))
+        local pausedUntil = os.clock() + 20
+        while (_G.ElysiumExtrasFlashPaused or _G.ElysiumMovementLeaseActive or _G.AYDN_TP_ACTIVE == true)
+            and LocalPlayer:GetAttribute("Stealing") and os.clock() < pausedUntil do
+            task.wait(0.1)
+        end
+        if autoOnStealOption.Enabled
+            and LocalPlayer:GetAttribute("Stealing")
+            and not invisibleModule.Enabled then
+            invisibleModule:Toggle(true)
+        end
+    end)
+
+    -- movement lease: other systems (teleports, flash) can pause invis
+    local movementLeases, movementEpoch = 0, 0
+    local resumeInvisAfterLease, movementCharacter = false, nil
+    local function acquireMovement()
+        if movementLeases == 0 and not _G.ElysiumMovementLeaseActive then
+            movementCharacter = LocalPlayer.Character
+            resumeInvisAfterLease = invisibleModule.Enabled == true
+        end
+        movementLeases = movementLeases + 1
+        movementEpoch = movementEpoch + 1
+        _G.ElysiumMovementLeaseActive = true
+        _G.ElysiumExtrasFlashPaused = true
+        if invisibleModule.Enabled or invisibleModule.IsActive() then
+            invisibleModule:Toggle(false)
+        end
+        local released = false
+        return function()
+            if released then
+                return
+            end
+            released = true
+            movementLeases = math.max(0, movementLeases - 1)
+            if movementLeases > 0 then
+                return
+            end
+            local epoch = movementEpoch
+            _G.ElysiumFlashTeleportSafeUntil = os.clock() + 0.5
+            task.delay(0.5, function()
+                if movementLeases > 0 or movementEpoch ~= epoch then
+                    return
+                end
+                _G.ElysiumMovementLeaseActive = false
+                _G.ElysiumExtrasFlashPaused = false
+                local shouldResume = resumeInvisAfterLease
+                    or (IV.AutoInvisDuringSteal == true
+                        and LocalPlayer:GetAttribute("Stealing") == true)
+                resumeInvisAfterLease = false
+                if shouldResume and not invisibleModule.Enabled
+                    and LocalPlayer.Character == movementCharacter
+                    and not _G.Elysium_IsResetting
+                    and _G.AYDN_TP_ACTIVE ~= true then
+                    invisibleModule:Toggle(true)
+                end
+            end)
+        end
+    end
+    _G.ElysiumExtrasAcquireMovement = acquireMovement
+    _G.ElysiumExtrasAcquireFlash = acquireMovement
+    _G.AYDN_ExtrasAcquireMovement = acquireMovement
+
+    -- AYDN integration: while the AYDN TP engine runs (velocity ride, quantum
+    -- clone, swap, go-to-brainrot) invis parks itself on a movement lease and
+    -- releases it the moment the engine stops (auto-resume 0.5s later)
+    local tpLease, tpLeaseHeld = nil, false
+    RunService.Heartbeat:Connect(function()
+        local tpOn = _G.AYDN_TP_ACTIVE == true
+        if tpOn and not tpLeaseHeld then
+            tpLeaseHeld = true
+            tpLease = acquireMovement()
+        elseif not tpOn and tpLeaseHeld then
+            tpLeaseHeld = false
+            if tpLease then
+                pcall(tpLease)
+            end
+            tpLease = nil
+        end
+    end)
+
+    -- depth/rotation/auto sync (same globals as the original, AYDN names first)
+    function _G.AYDN_InvisDepthSync()
+        IV.SinkSliderValue = math.clamp(tonumber(IV.SinkSliderValue) or 7, 0.5, 10)
+        IV.InvisStealAngle = math.clamp(tonumber(IV.InvisStealAngle) or 180, 180, 360)
+        _G.AYDN_InvisDepth = IV.SinkSliderValue
+        _G.SinkSliderValue = IV.SinkSliderValue
+        _G.AYDN_InvisAngle = IV.InvisStealAngle
+        _G.InvisStealAngle = IV.InvisStealAngle
+        _G.AYDN_InvisAuto = IV.AutoInvisDuringSteal == true
+        _G.AutoInvisDuringSteal = _G.AYDN_InvisAuto
+        _G.ElysiumInvisDepth = _G.AYDN_InvisDepth
+        _G.ElysiumInvisAngle = _G.AYDN_InvisAngle
+        _G.ElysiumInvisAuto = _G.AYDN_InvisAuto
+        pcall(save)
+    end
+    _G.AYDN_InvisDepthSync()
+
+    -- public toggles (AYDN names + the Elysium globals from the standalone
+    -- keep working as aliases, so any script that drove it still can)
+    _G.AYDN_InvisStart = function()
+        invisibleModule:Toggle(true)
+        return invisibleModule.Enabled
+    end
+    _G.AYDN_InvisStop = function()
+        invisibleModule:Toggle(false)
+    end
+    _G.AYDN_SetInvisManual = function(value)
+        invisibleModule:Toggle(value == true)
+        return invisibleModule.Enabled == (value == true)
+    end
+    _G.AYDN_InvisPrepareReset = function()
+        invisibleModule:Toggle(false)
+    end
+    _G.AYDN_InvisToggle = function()
+        invisibleModule:Toggle(not invisibleModule.Enabled)
+    end
+    _G.AYDN_InvisIsActive = function()
+        return invisibleModule.Enabled
+    end
+    _G.AYDN_InvisGetRealRoot = invisibleModule.GetRealRoot
+    _G.AYDN_InvisGetVisibleRoot = invisibleModule.GetVisibleRoot
+    _G.AYDN_InvisGetPhysicalRoot = function(expected)
+        if expected and expected ~= LocalPlayer.Character then
+            return nil
+        end
+        return invisibleModule.GetRealRoot()
+    end
+    _G.AYDN_SetInvisBtnSync = function(fn)
+        _G.AYDN_InvisButtonSync = fn
+        _G.Elysium_InvisButtonSync = fn
+        if type(fn) == "function" then
+            pcall(fn, invisibleModule.Enabled)
+        end
+    end
+    if type(_G.AYDN_InvisButtonSync) == "function" then
+        pcall(_G.AYDN_InvisButtonSync, invisibleModule.Enabled)
+    end
+    _G.AYDN_InvisSync = function()
+        _G.AYDN_InvisDepthSync()
+    end
+    _G.ElysiumInvisStart = _G.AYDN_InvisStart
+    _G.ElysiumInvisStop = _G.AYDN_InvisStop
+    _G.ElysiumSetInvisManual = _G.AYDN_SetInvisManual
+    _G.ElysiumPrepareMovementReset = _G.AYDN_InvisPrepareReset
+    _G.ElysiumInvisToggle = _G.AYDN_InvisToggle
+    _G.toggleInvisibleSteal = _G.AYDN_InvisToggle
+    _G.ElysiumDisableInvisibleSteal = _G.AYDN_InvisStop
+    _G.ElysiumGetInvisRealRoot = _G.AYDN_InvisGetRealRoot
+    _G.ElysiumGetInvisVisibleRoot = _G.AYDN_InvisGetVisibleRoot
+    _G.ElysiumGetInvisPhysicalRoot = _G.AYDN_InvisGetPhysicalRoot
+    if not _G.Elysium_SetInvisBtnSync then
+        _G.Elysium_SetInvisBtnSync = _G.AYDN_SetInvisBtnSync
+    end
+    _G._invIsEnabled = _G.AYDN_InvisIsActive
+    _G.ElysiumInvisSync = _G.AYDN_InvisSync
+
+    -- restore invis on load if a steal is already running
+    if IV.AutoInvisDuringSteal and LocalPlayer:GetAttribute("Stealing") then
+        task.defer(function()
+            invisibleModule:Toggle(true)
+        end)
+    end
+
+    -- restart invis when it is enabled but not actually active (failed start etc.)
+    local function waitUntilStanding(character, humanoid, revision, carrying)
+        local stableSince
+        while LocalPlayer.Character == character and humanoid.Health > 0
+            and invisibleModule.ToggleRevision == revision do
+            if _G.ElysiumExtrasFlashPaused or _G.ElysiumMovementLeaseActive
+                or _G.Elysium_IsResetting or _G.__elysiumResetBusy
+                or _G.AYDN_ANTI_RESET_OFF == true
+                or (_G.ElysiumIsTeleporting and _G.ElysiumIsTeleporting())
+                or (carrying and LocalPlayer:GetAttribute("Stealing") ~= true) then
+                return false
+            end
+            local root = character:FindFirstChild("HumanoidRootPart")
+            local state = humanoid:GetState()
+            local upright = state == Enum.HumanoidStateType.Running
+                or state == Enum.HumanoidStateType.RunningNoPhysics
+            local standing = root and not root.Anchored and not humanoid.PlatformStand
+                and not humanoid.Sit and upright
+                and humanoid.FloorMaterial ~= Enum.Material.Air
+                and root.CFrame.UpVector.Y > 0.9
+                and math.abs(root.AssemblyLinearVelocity.Y) < 3
+                and (tonumber(LocalPlayer:GetAttribute("RagdollEndTime")) or 0)
+                    <= Workspace:GetServerTimeNow()
+            if standing then
+                stableSince = stableSince or os.clock()
+                if os.clock() - stableSince >= 0.2 then
+                    return true
+                end
+            else
+                stableSince = nil
+            end
+            RunService.Heartbeat:Wait()
+        end
+        return false
+    end
+
+    local nextInvisRestart, invisRestartBusy
+    local function restartInvisIfDue(now)
+        if invisRestartBusy then
+            return
+        end
+        if (invisibleModule.TransitionCount or 0) > 0 then
+            nextInvisRestart = nil
+            return
+        end
+        if not invisibleModule.Enabled then
+            nextInvisRestart = nil
+            return
+        end
+        if not invisibleModule.IsActive() then
+            nextInvisRestart = nil
+            return
+        end
+        if not nextInvisRestart then
+            nextInvisRestart = now + 0.8
+            return
+        end
+        if now < nextInvisRestart then
+            return
+        end
+        if _G.ElysiumExtrasFlashPaused or _G.ElysiumMovementLeaseActive
+            or _G.Elysium_IsResetting or _G.__elysiumResetBusy
+            or _G.AYDN_ANTI_RESET_OFF == true
+            or (_G.ElysiumIsTeleporting and _G.ElysiumIsTeleporting()) then
+            return
+        end
+        local character = LocalPlayer.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if not humanoid or humanoid.Health <= 0 or humanoid.PlatformStand
+            or (tonumber(LocalPlayer:GetAttribute("RagdollEndTime")) or 0)
+                > Workspace:GetServerTimeNow() then
+            return
+        end
+        invisRestartBusy = true
+        nextInvisRestart = now + 0.8
+        local ok, err = pcall(function()
+            local carrying = LocalPlayer:GetAttribute("Stealing") == true
+            invisibleModule:Toggle(false)
+            local revision = invisibleModule.ToggleRevision
+            _G.AYDN_InvisStatus = "waiting_standing"
+            _G.ElysiumInvisStatus = "waiting_standing"
+            if waitUntilStanding(character, humanoid, revision, carrying) then
+                invisibleModule:Toggle(true)
+            end
+            if not invisibleModule.Enabled and invisibleModule.ToggleRevision == revision then
+                _G.AYDN_InvisStatus = "stopped"
+                _G.ElysiumInvisStatus = "stopped"
+            end
+        end)
+        nextInvisRestart = invisibleModule.Enabled and (os.clock() + 0.8) or nil
+        invisRestartBusy = false
+        if not ok then
+            notify("restart: " .. tostring(err))
+        end
+    end
+
+    RunService.Heartbeat:Connect(function()
+        _G.AYDN_InvisAutoHeartbeat = os.clock()
+        if _G.Elysium_IsResetting or _G.__elysiumResetBusy
+            or _G.AYDN_ANTI_RESET_OFF == true then
+            invisibleModule:Toggle(false)
+            nextInvisRestart = nil
+            return
+        end
+        restartInvisIfDue(os.clock())
+    end)
+end)
+if not ctrlOk then
+    _G.AYDN_InvisLoadError = tostring(ctrlErr)
+    _G.ElysiumInvisLoadError = tostring(ctrlErr)
+    warn("[AYDN Invis] invis controller failed: " .. tostring(ctrlErr))
+end
+
+-- ////////////////////////////////////////////////////////////////////////////
+-- LOCAL INVIS PREVIEW (1:1 port): while invis is active, another script can
+-- ask for a local-only clone of your character that walks around at the
+-- hidden root's ground position, so YOU still see yourself normally.
+--   _G.AYDN_InvisPreviewStart(character, getRoot, isActive, hip)
+--   _G.AYDN_InvisPreviewStop()
+-- (the ElysiumStartInvisLocalPreview / ElysiumStopInvisLocalPreview globals
+-- from the standalone are kept as aliases)
+-- ////////////////////////////////////////////////////////////////////////////
+local prevOk, prevErr = pcall(function()
+    local preview
+    local previewSerial = 0
+    local function cleanup()
+        local old = preview
+        preview = nil
+        if not old then
+            return
+        end
+        if old.connection then
+            old.connection:Disconnect()
+        end
+        if old.renderName then
+            RunService:UnbindFromRenderStep(old.renderName)
+        end
+        for _, track in ipairs(old.tracks) do
+            pcall(function()
+                track:Stop(0)
+                track:Destroy()
+            end)
+        end
+        if old.camera and old.camera.CameraSubject == old.root then
+            old.camera.CameraSubject = old.subject
+        end
+        old.model:Destroy()
+    end
+    _G.AYDN_InvisPreviewStop = cleanup
+    _G.ElysiumStopInvisLocalPreview = cleanup
+    _G.AYDN_InvisPreviewStart = function(character, getRoot, isActive, hip)
+        cleanup()
+        local archivable = character.Archivable
+        character.Archivable = true
+        local ok, model = pcall(function()
+            return character:Clone()
+        end)
+        character.Archivable = archivable
+        if not ok or not model then
+            return false
+        end
+        model.Name = "AYDNLocalInvisPreview"
+        model:SetAttribute("AYDNLocalInvisVisual", true)
+        local visualRoot = model:FindFirstChild("HumanoidRootPart")
+        if not visualRoot then
+            model:Destroy()
+            return false
+        end
+        local animate = character:FindFirstChild("Animate")
+        local function animationId(kind)
+            if not animate then
+                return nil
+            end
+            for _, object in ipairs(animate:GetDescendants()) do
+                if object:IsA("Animation")
+                    and object.Parent
+                    and object.Parent.Name:lower() == kind
+                    and object.AnimationId ~= ""
+                then
+                    return object.AnimationId
+                end
+            end
+        end
+        local walkId = animationId("walk") or animationId("run")
+        local runId = animationId("run") or walkId
+        local idleId = animationId("idle")
+        for _, object in ipairs(model:GetDescendants()) do
+            if object:IsA("LuaSourceContainer")
+                or object:IsA("Humanoid")
+                or object:IsA("Animator")
+                or object:IsA("AnimationController")
+                or object:IsA("Tool")
+                or object:IsA("BillboardGui")
+                or object:IsA("SurfaceGui")
+                or object:IsA("Constraint")
+            then
+                object:Destroy()
+            elseif object:IsA("BasePart") then
+                object.CanCollide = false
+                object.CanTouch = false
+                object.CanQuery = false
+                object.Massless = true
+                object.LocalTransparencyModifier = 0
+                object.Anchored = true
+            elseif object:IsA("JointInstance") or object:IsA("WeldConstraint") then
+                for _, key in ipairs({ "Part0", "Part1" }) do
+                    local part = object[key]
+                    if part and not part:IsDescendantOf(model) then
+                        local replacement = model:FindFirstChild(part.Name, true)
+                        object[key] = replacement and replacement:IsA("BasePart")
+                            and replacement or nil
+                    end
+                end
+                if object:IsA("Motor6D") then
+                    object.Transform = CFrame.new()
+                end
+                if not object.Part0 or not object.Part1 then
+                    object:Destroy()
+                end
+            end
+        end
+        local camera = Workspace.CurrentCamera
+        if not camera then
+            model:Destroy()
+            return false
+        end
+        for _, old in ipairs(camera:GetChildren()) do
+            if (old.Name == "AYDNLocalInvisPreview" or old.Name == "ElysiumLocalInvisPreview")
+                and (old:GetAttribute("AYDNLocalInvisVisual") == true
+                    or old:GetAttribute("ElysiumLocalInvisVisual") == true) then
+                old:Destroy()
+            end
+        end
+        model.PrimaryPart = visualRoot
+        model.Parent = camera
+        local controller = Instance.new("AnimationController", model)
+        local animator = Instance.new("Animator", controller)
+        local tracks = {}
+        local function load(id, priority)
+            if not id then
+                return nil
+            end
+            local animation = Instance.new("Animation")
+            animation.AnimationId = id
+            local loaded, track = pcall(function()
+                return animator:LoadAnimation(animation)
+            end)
+            animation:Destroy()
+            if not loaded then
+                return nil
+            end
+            track.Looped = true
+            track.Priority = priority
+            tracks[#tracks + 1] = track
+            return track
+        end
+        local walking = load(walkId, Enum.AnimationPriority.Movement)
+        local runningTrack = runId ~= walkId and load(runId, Enum.AnimationPriority.Movement) or walking
+        local idle = load(idleId, Enum.AnimationPriority.Idle)
+        local limbs = {}
+        for _, joint in ipairs(model:GetDescendants()) do
+            if joint:IsA("Motor6D")
+                and (joint.Name:lower():find("hip", 1, true)
+                    or joint.Name:lower():find("shoulder", 1, true))
+            then
+                limbs[#limbs + 1] = joint
+            end
+        end
+        local parts, joints, offsets = {}, {}, {}
+        for _, object in ipairs(model:GetDescendants()) do
+            if object:IsA("BasePart") then
+                parts[#parts + 1] = object
+                offsets[object] = visualRoot.CFrame:ToObjectSpace(object.CFrame)
+            elseif object:IsA("JointInstance") or object:IsA("WeldConstraint") then
+                if object.Part0 and object.Part1 then
+                    joints[#joints + 1] = {
+                        a = object.Part0,
+                        b = object.Part1,
+                        joint = object,
+                        weld = object:IsA("WeldConstraint"),
+                        offset = object.Part0.CFrame:ToObjectSpace(object.Part1.CFrame),
+                    }
+                end
+            end
+        end
+        local function pose(rootFrame)
+            local frames = { [visualRoot] = rootFrame }
+            for _ = 1, #parts do
+                local changed = false
+                for _, entry in ipairs(joints) do
+                    local relation = entry.offset
+                    if not entry.weld then
+                        local transform = entry.joint:IsA("Motor6D")
+                            and entry.joint.Transform or CFrame.new()
+                        relation = entry.joint.C0 * transform * entry.joint.C1:Inverse()
+                    end
+                    if frames[entry.a] and not frames[entry.b] then
+                        frames[entry.b] = frames[entry.a] * relation
+                        changed = true
+                    elseif frames[entry.b] and not frames[entry.a] then
+                        frames[entry.a] = frames[entry.b] * relation:Inverse()
+                        changed = true
+                    end
+                end
+                if not changed then
+                    break
+                end
+            end
+            for _, part in ipairs(parts) do
+                part.CFrame = frames[part] or rootFrame * offsets[part]
+            end
+        end
+        preview = {
+            model = model,
+            root = visualRoot,
+            camera = camera,
+            subject = camera.CameraSubject,
+            tracks = tracks,
+        }
+        local current = preview
+        camera.CameraSubject = visualRoot
+        local params = RaycastParams.new()
+        params.FilterType = Enum.RaycastFilterType.Exclude
+        params.FilterDescendantsInstances = { character, model }
+        params.RespectCanCollide = true
+        local currentTrack, cycle = nil, 0
+        local function update(dt)
+            if preview ~= current then
+                return
+            end
+            local root = getRoot()
+            if not isActive() or LocalPlayer.Character ~= character
+                or not root or not root.Parent then
+                cleanup()
+                return
+            end
+            local position = root.Position
+            local ground = Workspace:Raycast(
+                position + Vector3.new(0, 6, 0),
+                Vector3.new(0, -18, 0),
+                params
+            )
+            if ground and ground.Normal.Y > 0.5 then
+                position = Vector3.new(
+                    position.X,
+                    ground.Position.Y + (hip or 2) + visualRoot.Size.Y / 2,
+                    position.Z
+                )
+            end
+            local _, yaw = root.CFrame:ToEulerAnglesYXZ()
+            local rootFrame = CFrame.new(position) * CFrame.Angles(0, yaw, 0)
+            local speed = Vector3.new(
+                root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z
+            ).Magnitude
+            local moving = speed > 0.75
+            local selected
+            if moving then
+                selected = (speed >= 16 and runningTrack or walking)
+            else
+                selected = idle
+            end
+            if selected ~= currentTrack then
+                if currentTrack then
+                    currentTrack:Stop(0.15)
+                end
+                currentTrack = selected
+                if currentTrack then
+                    currentTrack:Play(0.15)
+                end
+            end
+            if selected and moving then
+                selected:AdjustSpeed(math.clamp(speed / 16, 0.5, 2))
+            end
+            if not selected or selected.Length <= 0 then
+                for _, entry in ipairs(joints) do
+                    if entry.joint:IsA("Motor6D") then
+                        entry.joint.Transform = CFrame.new()
+                    end
+                end
+                cycle = cycle + dt * math.clamp(speed, 0, 30) * 0.55
+                for _, joint in ipairs(limbs) do
+                    local left = joint.Name:lower():find("left", 1, true) ~= nil
+                    local shoulder = joint.Name:lower():find("shoulder", 1, true) ~= nil
+                    local angle = moving and math.sin(cycle) * (left and 1 or -1)
+                        * (shoulder and -0.45 or 0.6) or 0
+                    joint.Transform = CFrame.Angles(angle, 0, 0)
+                end
+            end
+            for _, joint in ipairs(limbs) do
+                if joint.Name:lower():find("shoulder", 1, true) then
+                    local basis = joint.C0.Rotation
+                    joint.Transform = basis:Inverse()
+                        * CFrame.Angles(math.pi / 2, 0, 0) * basis
+                end
+            end
+            pose(rootFrame)
+            for _, part in ipairs(character:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    part.LocalTransparencyModifier = 1
+                end
+            end
+        end
+        previewSerial = previewSerial + 1
+        current.renderName = "AYDNInvisPreview_" .. tostring(previewSerial)
+        RunService:BindToRenderStep(
+            current.renderName,
+            Enum.RenderPriority.Last.Value + 10,
+            update
+        )
+        return true
+    end
+    _G.ElysiumStartInvisLocalPreview = _G.AYDN_InvisPreviewStart
+end)
+if not prevOk and not _G.AYDN_InvisLoadError then
+    _G.AYDN_InvisLoadError = tostring(prevErr)
+    _G.ElysiumInvisLoadError = tostring(prevErr)
+    warn("[AYDN Invis] invis preview failed: " .. tostring(prevErr))
+end
+
+warn("[AYDN Invis] loaded - Depth " .. tostring(IV.SinkSliderValue)
+    .. ", Rotation " .. tostring(IV.InvisStealAngle)
+    .. ", Auto on steal " .. (IV.AutoInvisDuringSteal and "ON" or "OFF"))
+end
+end
+
 
 -- AYDN: INSTANT RESET -- one click: teleport the player to math.huge
 local bInstantReset = mkBtn("INSTANT RESET")
@@ -13595,8 +15622,8 @@ spdBox.FocusLost:Connect(function()
     end
 end)
 
--- AYDN: speed boost logic only (no new GUI) — velocity boost + on-steal enable
--- AYDN: LAGGER REMOVED — no more forced Incoming/OutgoingReplicationLag on steal
+-- AYDN: speed boost logic only (no new GUI) â€” velocity boost + on-steal enable
+-- AYDN: LAGGER REMOVED â€” no more forced Incoming/OutgoingReplicationLag on steal
 local speedConn = nil
 local currentHRP = nil
 local signParts = {}
@@ -13959,7 +15986,7 @@ spamAll.Size = UDim2.new(0.5, 2, 0, 16)
 spamAll.Position = UDim2.new(0.5, 0, 0, 0)
 spamAll.TextSize = 7
 spamAll.MouseButton1Click:Connect(function()
-    spamAll.Text = "SPAMMING…"
+    spamAll.Text = "SPAMMINGâ€¦"
     setOnLook(spamAll, true)
     spamAll.TextColor3 = Color3.fromRGB(9, 9, 9)
     task.spawn(function()
@@ -14369,172 +16396,380 @@ local function sessionText()
     local tm = h > 0 and string.format("%d:%02d:%02d", h, m, s) or string.format("%d:%02d", m, s)
     return "Session " .. tm .. "  |  Hops " .. sess.hops .. "  |  Best " .. (sess.best > 0 and fmtMps(sess.best) or "-")
 end
--- notification widgets (hidden until a brainrot joins)
-local notifName = label(4, 12, Color3.fromRGB(255, 255, 255), Enum.Font.GothamBold)
-notifName.TextTransparency = 1
-notifName.ZIndex = 11
-local notifGen = label(19, 13, Color3.fromRGB(63, 224, 63), Enum.Font.GothamBlack)
-notifGen.Size = UDim2.fromOffset(110, 16)
-notifGen.TextTransparency = 1
-notifGen.ZIndex = 11
-local notifVp = Instance.new("ViewportFrame")
-notifVp.Size = UDim2.fromOffset(42, 42)
-notifVp.Position = UDim2.fromOffset(9, 11)
-notifVp.BackgroundColor3 = Color3.fromRGB(28, 28, 34)
-notifVp.BackgroundTransparency = 1
-notifVp.ImageTransparency = 1
-notifVp.BorderSizePixel = 0
-notifVp.Visible = false
-notifVp.ZIndex = 11
-notifVp.Parent = openBtn
-uiCorner(notifVp, 8)
-local vpCam, vpCenter, vpDist, vpSpin = nil, Vector3.zero, 6, 0
+-- ===========================================================================
+-- BRAINROT NOTIFICATIONS: dark card at the top center of the screen with a
+-- rotating viewport of the brainrot, its name and its income (counts up fast,
+-- in yellow). It lives in your PlayerGui, NOT on the player card.
+--  * ONE notification per base, for that base's BEST brainrot only
+--  * a smaller brainrot joining a base that already has a bigger one: ignored
+--  * the best one leaves and the next becomes the best: announced (if >= min)
+--  * you join: every base's best at/above your min is announced, biggest first
+-- ===========================================================================
+local Workspace = game:GetService("Workspace")
+local RepStorage = game:GetService("ReplicatedStorage")
+local nfGui = Instance.new("ScreenGui")
+nfGui.Name = "AydnNotif" .. tostring(math.random(1000, 9999))
+nfGui.ResetOnSpawn = false
+nfGui.IgnoreGuiInset = true
+nfGui.DisplayOrder = 999
+nfGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+nfGui.Parent = me:WaitForChild("PlayerGui")
+local NW, NH = 310, 86
+local YELLOW = Color3.fromRGB(255, 214, 0)
+local nfCard = Instance.new("Frame")
+nfCard.Name = "Notification"
+nfCard.AnchorPoint = Vector2.new(0.5, 0)
+nfCard.Size = UDim2.fromOffset(NW, NH)
+nfCard.Position = UDim2.new(0.5, 0, 0, -NH - 20)
+nfCard.BackgroundColor3 = Color3.fromRGB(6, 6, 6)
+nfCard.BackgroundTransparency = 1
+nfCard.BorderSizePixel = 0
+nfCard.Visible = false
+nfCard.ZIndex = 5
+nfCard.Parent = nfGui
+uiCorner(nfCard, 12)
+local nfStroke = Instance.new("UIStroke")
+nfStroke.Color = Color3.fromRGB(45, 45, 45)
+nfStroke.Thickness = 1.4
+nfStroke.Transparency = 1
+nfStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+nfStroke.Parent = nfCard
+local nfVp = Instance.new("ViewportFrame")
+nfVp.Size = UDim2.fromOffset(68, 68)
+nfVp.Position = UDim2.fromOffset(9, 9)
+nfVp.BackgroundColor3 = Color3.fromRGB(16, 16, 16)
+nfVp.BackgroundTransparency = 1
+nfVp.ImageTransparency = 1
+nfVp.BorderSizePixel = 0
+nfVp.Ambient = Color3.fromRGB(150, 150, 150)
+nfVp.LightColor = Color3.fromRGB(255, 255, 255)
+nfVp.LightDirection = Vector3.new(-1, -1.5, -1)
+nfVp.ZIndex = 6
+nfVp.Parent = nfCard
+uiCorner(nfVp, 9)
+local function nfLabel(y, size, font, color, h)
+    local l = Instance.new("TextLabel")
+    l.BackgroundTransparency = 1
+    l.Position = UDim2.fromOffset(88, y)
+    l.Size = UDim2.new(1, -98, 0, h)
+    l.Font = font
+    l.TextSize = size
+    l.TextColor3 = color
+    l.TextXAlignment = Enum.TextXAlignment.Left
+    l.TextTruncate = Enum.TextTruncate.AtEnd
+    l.TextTransparency = 1
+    l.ZIndex = 6
+    l.Parent = nfCard
+    return l
+end
+local nfTag = nfLabel(9, 9, Enum.Font.GothamBold, Color3.fromRGB(120, 120, 120), 12)
+nfTag.Text = "NEW BRAINROT"
+local nfName = nfLabel(22, 15, Enum.Font.GothamBold, Color3.fromRGB(255, 255, 255), 20)
+local nfMoney = nfLabel(44, 24, Enum.Font.GothamBlack, YELLOW, 30)
+nfMoney.AnchorPoint = Vector2.new(0, 0.5)
+nfMoney.Position = UDim2.fromOffset(88, 59)
+local nfScale = Instance.new("UIScale")
+nfScale.Parent = nfMoney
+local nfBar = Instance.new("Frame")
+nfBar.AnchorPoint = Vector2.new(0, 1)
+nfBar.Position = UDim2.new(0, 10, 1, -5)
+nfBar.Size = UDim2.new(1, -20, 0, 2)
+nfBar.BackgroundColor3 = YELLOW
+nfBar.BackgroundTransparency = 1
+nfBar.BorderSizePixel = 0
+nfBar.ZIndex = 7
+nfBar.Parent = nfCard
+uiCorner(nfBar, 1)
+-- viewport spin (only runs while the card is on screen)
+local nfCam, nfCenter, nfDist, nfSpin = nil, Vector3.zero, 6, 0
 RunS.RenderStepped:Connect(function(dt)
-    if notifVp.Visible and vpCam then
-        vpSpin = vpSpin + dt * 1.3
-        vpCam.CFrame = CFrame.new(vpCenter + Vector3.new(math.sin(vpSpin) * vpDist, vpDist * 0.28, math.cos(vpSpin) * vpDist), vpCenter)
+    if nfCam and nfCard.Visible then
+        nfSpin = (nfSpin + dt * 1.1) % (math.pi * 2)
+        nfCam.CFrame = CFrame.new(nfCenter + Vector3.new(math.sin(nfSpin) * nfDist, nfDist * 0.25, math.cos(nfSpin) * nfDist), nfCenter)
     end
 end)
-local function buildViewport(pet)
-    for _, c in ipairs(notifVp:GetChildren()) do
+local function nfClearVp()
+    for _, c in ipairs(nfVp:GetChildren()) do
         if not c:IsA("UICorner") then c:Destroy() end
     end
-    vpCam = nil
+    nfCam = nil
+end
+local function nfPlotName(pet)
+    local p = pet.plot
+    if typeof(p) == "Instance" then return p.Name end
+    return tostring(p)
+end
+local nfShowToken = 0
+local nfCache = {}
+local function nfSanitize(m)
+    for _, d in ipairs(m:GetDescendants()) do
+        if d:IsA("BaseScript") or d:IsA("Sound") or d:IsA("ParticleEmitter") or d:IsA("Beam")
+            or d:IsA("Trail") or d:IsA("Light") or d:IsA("BillboardGui") or d:IsA("SurfaceGui") then
+            d:Destroy()
+        elseif d:IsA("BasePart") then
+            d.CastShadow = false
+        end
+    end
+end
+-- the model is looked up once per brainrot type, cleaned and cached
+local function nfTemplate(pet)
+    local key = tostring(pet.index)
+    local hit = nfCache[key]
+    if hit ~= nil then
+        if typeof(hit) == "Instance" then return hit end
+        if os.clock() - hit.miss < 20 then return nil end
+    end
     local src
     pcall(function()
-        local plots = workspace:FindFirstChild("Plots")
-        local plot = plots and plots:FindFirstChild(tostring(pet.plot))
-        if plot then
-            local best, bd
-            for _, d in ipairs(plot:GetDescendants()) do
-                if d:IsA("Model") and d.Name == tostring(pet.index) then
-                    local dist = 0
-                    if typeof(pet.position) == "Vector3" then
-                        dist = (d:GetPivot().Position - pet.position).Magnitude
-                    end
-                    if not bd or dist < bd then best, bd = d, dist end
-                end
-            end
-            src = best
+        local plots = Workspace:FindFirstChild("Plots")
+        local plot = plots and plots:FindFirstChild(nfPlotName(pet))
+        local podiums = plot and plot:FindFirstChild("AnimalPodiums")
+        local slot = podiums and podiums:FindFirstChild(tostring(pet.slot))
+        if slot then
+            local m = slot:FindFirstChild(key, true)
+            if m and m:IsA("Model") then src = m end
         end
         if not src then
-            local m = game:GetService("ReplicatedStorage"):FindFirstChild(tostring(pet.index), true)
+            local m = RepStorage:FindFirstChild(key, true)
             if m and m:IsA("Model") then src = m end
         end
     end)
-    if not src then return false end
-    local ok, clone = pcall(function() return src:Clone() end)
-    if not ok or not clone then return false end
-    for _, d in ipairs(clone:GetDescendants()) do
-        if d:IsA("BaseScript") or d:IsA("Sound") or d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Trail") then
-            d:Destroy()
+    local tpl
+    if src then
+        local ok, clone = pcall(function() return src:Clone() end)
+        if ok and clone then
+            nfSanitize(clone)
+            pcall(function() clone:PivotTo(CFrame.new(0, 0, 0)) end)
+            tpl = clone
         end
     end
-    clone.Parent = notifVp
-    pcall(function() clone:PivotTo(CFrame.new(0, 0, 0)) end)
-    local cf, size = clone:GetBoundingBox()
-    local cam = Instance.new("Camera")
-    cam.FieldOfView = 40
-    cam.Parent = notifVp
-    notifVp.CurrentCamera = cam
-    vpCenter = cf.Position
-    vpDist = math.max(size.X, size.Y, size.Z) * 1.5 + 2
-    vpCam = cam
-    return true
+    nfCache[key] = tpl or { miss = os.clock() }
+    return tpl
 end
-local notifToken = 0
-local function showNotif(pet)
-    notifToken = notifToken + 1
-    local mine = notifToken
-    local mut = tostring(pet.mutation or "")
-    notifName.Text = (mut ~= "" and mut ~= "nil" and (mut .. " ") or "") .. tostring(pet.name or pet.index or "?")
-    notifGen.Text = fmtMps(pet.mps)
-    local hasVp = false
-    pcall(function() hasVp = buildViewport(pet) end)
-    local fast = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-    -- your name fades out, the brainrot fades in
-    TS:Create(nameLbl, fast, { TextTransparency = 1 }):Play()
-    TS:Create(onlineLbl, fast, { TextTransparency = 1 }):Play()
-    onlineDot.Visible = false
-    TS:Create(avatar, fast, { ImageTransparency = 1 }):Play()
-    TS:Create(avatarRing, fast, { Transparency = 1 }):Play()
-    TS:Create(notifName, fast, { TextTransparency = 0 }):Play()
-    TS:Create(notifGen, fast, { TextTransparency = 0 }):Play()
-    if hasVp then
-        notifVp.Visible = true
-        TS:Create(notifVp, fast, { ImageTransparency = 0, BackgroundTransparency = 0 }):Play()
-    else
-        avatar.ImageTransparency = 0
-        avatarRing.Transparency = 0.15
-    end
-    task.delay(4.8, function()
-        if mine ~= notifToken then return end
-        local back = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-        TS:Create(notifName, back, { TextTransparency = 1 }):Play()
-        TS:Create(notifGen, back, { TextTransparency = 1 }):Play()
-        TS:Create(notifVp, back, { ImageTransparency = 1, BackgroundTransparency = 1 }):Play()
-        TS:Create(nameLbl, back, { TextTransparency = 0 }):Play()
-        TS:Create(onlineLbl, back, { TextTransparency = 0 }):Play()
-        TS:Create(avatar, back, { ImageTransparency = 0 }):Play()
-        TS:Create(avatarRing, back, { Transparency = 0.15 }):Play()
-        task.delay(0.4, function()
-            if mine ~= notifToken then return end
-            notifVp.Visible = false
-            onlineDot.Visible = true
-            for _, c in ipairs(notifVp:GetChildren()) do
-                if not c:IsA("UICorner") then c:Destroy() end
+local function nfBuildVp(pet, token, onReady)
+    task.spawn(function()
+        local tpl = nfTemplate(pet)
+        if token ~= nfShowToken or not tpl then return end
+        local clone = tpl:Clone()
+        nfClearVp()
+        clone.Parent = nfVp
+        local cf, size = clone:GetBoundingBox()
+        local cam = Instance.new("Camera")
+        cam.FieldOfView = 38
+        cam.Parent = nfVp
+        nfVp.CurrentCamera = cam
+        nfCenter = cf.Position
+        nfDist = math.max(size.X, size.Y, size.Z) * 1.55 + 2
+        nfCam = cam
+        if onReady then onReady() end
+    end)
+end
+local function nfTween(obj, info, props)
+    local t = TS:Create(obj, info, props)
+    t:Play()
+    return t
+end
+-- count up fast (0.8s, ease-out-expo)
+local nfCountToken = 0
+local function nfCountUp(target)
+    nfCountToken = nfCountToken + 1
+    local mine = nfCountToken
+    task.spawn(function()
+        local t0, dur, lastTxt = os.clock(), 0.8, nil
+        while mine == nfCountToken and nfCard.Visible do
+            local a = math.min((os.clock() - t0) / dur, 1)
+            local eased = a >= 1 and 1 or 1 - 2 ^ (-10 * a)
+            local txt = fmtMps(target * eased)
+            if txt ~= lastTxt then
+                nfMoney.Text = txt
+                lastTxt = txt
             end
-            vpCam = nil
+            if a >= 1 then break end
+            RunS.Heartbeat:Wait()
+        end
+        if mine == nfCountToken and nfCard.Visible then
+            nfMoney.Text = fmtMps(target)
+            nfScale.Scale = 1.16
+            nfTween(nfScale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+        end
+    end)
+end
+local NF_HOLD = 5
+local nfShowing = nil
+local nfQueue = {}
+local NF_OFF = UDim2.new(0.5, 0, 0, -NH - 20)
+local NF_ON = UDim2.new(0.5, 0, 0, 16)
+local function nfFadeIn()
+    local quick = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    nfTween(nfCard, quick, { BackgroundTransparency = 0 })
+    nfTween(nfStroke, quick, { Transparency = 0.1 })
+    nfTween(nfBar, quick, { BackgroundTransparency = 0 })
+    nfStroke.Color = YELLOW
+    nfTween(nfStroke, TweenInfo.new(0.9, Enum.EasingStyle.Quad), { Color = Color3.fromRGB(45, 45, 45) })
+    for i, l in ipairs({ nfTag, nfName, nfMoney }) do
+        local basePos = l.Position
+        l.Position = UDim2.new(basePos.X.Scale, basePos.X.Offset + 14, basePos.Y.Scale, basePos.Y.Offset)
+        task.delay(0.06 * i, function()
+            nfTween(l, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { TextTransparency = 0, Position = basePos })
+        end)
+    end
+end
+local function nfFadeOut()
+    local info = TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+    nfTween(nfCard, info, { Position = NF_OFF, BackgroundTransparency = 1 })
+    nfTween(nfStroke, info, { Transparency = 1 })
+    nfTween(nfBar, info, { BackgroundTransparency = 1 })
+    nfTween(nfVp, info, { ImageTransparency = 1, BackgroundTransparency = 1 })
+    for _, l in ipairs({ nfTag, nfName, nfMoney }) do nfTween(l, info, { TextTransparency = 1 }) end
+end
+local nfShowNext
+local function nfShow(pet)
+    nfShowToken = nfShowToken + 1
+    local mine = nfShowToken
+    nfShowing = pet
+    local mut = tostring(pet.mutation or "")
+    nfName.Text = ((mut ~= "" and mut ~= "None" and mut ~= "nil") and (mut .. " ") or "") .. tostring(pet.name or pet.index or "?")
+    nfMoney.Text = fmtMps(0)
+    nfScale.Scale = 1
+    nfClearVp()
+    nfVp.ImageTransparency, nfVp.BackgroundTransparency = 1, 1
+    nfCard.Position = NF_OFF
+    nfCard.Visible = true
+    nfBar.Size = UDim2.new(1, -20, 0, 2)
+    nfTween(nfCard, TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = NF_ON })
+    nfFadeIn()
+    nfCountUp(tonumber(pet.mps) or 0)
+    nfTween(nfBar, TweenInfo.new(NF_HOLD, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 2) })
+    nfBuildVp(pet, mine, function()
+        if mine == nfShowToken then
+            nfTween(nfVp, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { ImageTransparency = 0, BackgroundTransparency = 0 })
+        end
+    end)
+    task.delay(NF_HOLD, function()
+        if mine ~= nfShowToken then return end
+        nfFadeOut()
+        task.delay(0.36, function()
+            if mine ~= nfShowToken then return end
+            nfCard.Visible = false
+            nfClearVp()
+            nfShowing = nil
+            if nfShowNext then nfShowNext() end
         end)
     end)
 end
--- watch the server: track best brainrot seen, and notify on NEW arrivals
+nfShowNext = function()
+    if #nfQueue == 0 then return end
+    local bi, bm = 1, -1
+    for i, p in ipairs(nfQueue) do
+        if (tonumber(p.mps) or 0) > bm then bi, bm = i, tonumber(p.mps) or 0 end
+    end
+    nfShow(table.remove(nfQueue, bi))
+end
+local function nfNotify(pet)
+    if nfShowing then
+        if (tonumber(pet.mps) or 0) > (tonumber(nfShowing.mps) or 0) then
+            nfShow(pet)
+        elseif #nfQueue < 6 then
+            nfQueue[#nfQueue + 1] = pet
+        end
+    else
+        nfShow(pet)
+    end
+end
+local function nfOwnerKey(owner)
+    local k = "?"
+    pcall(function()
+        if typeof(owner) == "Instance" then
+            k = owner.Name
+        elseif type(owner) == "table" then
+            k = tostring(owner.UserId or owner.Name or "?")
+        else
+            k = tostring(owner)
+        end
+    end)
+    return k
+end
+-- watch the server: session best + one notification per base (its best only)
 task.spawn(function()
-    local seen, baselineAt, baselineDone = {}, nil, false -- seen[key] = last time that pet was in the server
-    local pendingBest, pendingSince
+    local lastBest, lastBestMps, downCount, plotSeen = {}, {}, {}, {}
+    local firstBatch = true
+    local pending, pendingSince = {}, nil
     local lastSave = os.clock()
     while openBtn.Parent do
         task.wait(1.5)
         local pets
         pcall(function() pets = _G.Elite_ListAllPets and _G.Elite_ListAllPets() end)
         if type(pets) == "table" then
-            if #pets > 0 and not baselineAt then baselineAt = os.clock() end
-            if baselineAt and not baselineDone and os.clock() - baselineAt > 6 then baselineDone = true end
-            local nowT = os.clock()
+            local now = os.clock()
+            local bestByPlot = {}
             for _, pet in ipairs(pets) do
-                local mps = tonumber(pet.mps) or 0
-                if mps > sess.best then
-                    sess.best = mps
+                local m = tonumber(pet.mps) or 0
+                if m > sess.best then
+                    sess.best = m
                     sess.bestName = tostring(pet.name or pet.index or "")
                 end
-                -- the key includes WHO owns it, so a new player taking the same
-                -- base with the same brainrot still counts as a new join
-                local key = tostring(pet.owner) .. "|" .. tostring(pet.uid or (tostring(pet.plot) .. "_" .. tostring(pet.slot))) .. "|" .. tostring(pet.index) .. "|" .. tostring(pet.mutation)
-                local firstTime = (seen[key] == nil)
-                seen[key] = nowT
-                if firstTime and baselineDone and ncfg.On and mps >= (ncfg.Min or 2e8) then
-                    -- two joins at once? only the biggest one gets shown
-                    if not pendingBest or mps > (tonumber(pendingBest.mps) or 0) then pendingBest = pet end
-                    pendingSince = pendingSince or os.clock()
+                local pn = nfPlotName(pet)
+                pet._key = nfOwnerKey(pet.owner) .. "|" .. pn .. "_" .. tostring(pet.slot) .. "|" .. tostring(pet.index) .. "|" .. tostring(pet.mutation)
+                local b = bestByPlot[pn]
+                if not b or m > (tonumber(b.mps) or 0) or (m == (tonumber(b.mps) or 0) and pet._key < b._key) then
+                    bestByPlot[pn] = pet
                 end
             end
-            -- forget brainrots that left (gone for 8s+) so they notify again if they come back
+            for pn, best in pairs(bestByPlot) do
+                plotSeen[pn] = now
+                local m = tonumber(best.mps) or 0
+                local changed = false
+                if lastBest[pn] == nil then
+                    changed = true
+                elseif lastBest[pn] ~= best._key then
+                    if m >= (lastBestMps[pn] or 0) then
+                        changed = true -- a bigger (or equal) brainrot took over
+                        downCount[pn] = 0
+                    else
+                        -- the old best looks gone: only trust it after 2 scans in a row
+                        downCount[pn] = (downCount[pn] or 0) + 1
+                        if downCount[pn] >= 2 then
+                            changed = true
+                            downCount[pn] = 0
+                        end
+                    end
+                else
+                    downCount[pn] = 0
+                end
+                if changed then
+                    lastBest[pn], lastBestMps[pn] = best._key, m
+                    if ncfg.On and m >= (ncfg.Min or 2e8) then
+                        pending[#pending + 1] = best
+                        pendingSince = pendingSince or now
+                    end
+                end
+            end
             if #pets > 0 then
-                for k, t in pairs(seen) do
-                    if nowT - t > 8 then seen[k] = nil end
+                for pn, t in pairs(plotSeen) do
+                    if now - t > 8 then -- base emptied / owner left
+                        plotSeen[pn], lastBest[pn], lastBestMps[pn], downCount[pn] = nil, nil, nil, nil
+                    end
                 end
             end
         end
-        if pendingBest and os.clock() - pendingSince >= 1.5 then
-            local p = pendingBest
-            pendingBest, pendingSince = nil, nil
-            pcall(showNotif, p)
+        if #pending > 0 and os.clock() - pendingSince >= 1 then
+            table.sort(pending, function(a, b) return (tonumber(a.mps) or 0) > (tonumber(b.mps) or 0) end)
+            if firstBatch then
+                for i = 1, math.min(#pending, 5) do pcall(nfNotify, pending[i]) end
+            else
+                pcall(nfNotify, pending[1])
+            end
+            pending, pendingSince = {}, nil
+            firstBatch = false
+        elseif firstBatch and type(pets) == "table" and #pets > 0 and #pending == 0 then
+            firstBatch = false
         end
         if os.clock() - lastSave > 15 then
             lastSave = os.clock()
             saveSess()
         end
     end
+    pcall(function() nfGui:Destroy() end)
 end)
 local frames = 0
 local conn = RunS.RenderStepped:Connect(function() frames = frames + 1 end)
@@ -15516,7 +17751,7 @@ end
 end)
 local f, body, uTitle = UI.panel({
 name = "Panel",
-title = "UTILITY – AYDN",
+title = "UTILITY â€“ AYDN",
 w = 246,
 h = 151,
 x = panelX,
@@ -15784,7 +18019,7 @@ dots.Visible = false
 else
 tb.TextTransparency = 1
 dots.Visible = true
-dots.Text = string.rep("•", #tb.Text)
+dots.Text = string.rep("â€¢", #tb.Text)
 end
 end
 tb:GetPropertyChangedSignal("Text"):Connect(renderMask)
@@ -15795,7 +18030,7 @@ x = 206,
 y = 26,
 w = 26,
 h = 24,
-text = "👁",
+text = "ðŸ‘",
 textSize = 13,
 })
 eye.MouseButton1Click:Connect(function()
@@ -15864,7 +18099,7 @@ x = 304, -- AYDN (round 8): gear sits at the right end of the wider panel
 y = 0,
 w = 28,
 h = UI.BTN_H,
-text = "⚙️",
+text = "âš™ï¸",
 textSize = 14,
 onClick = function()
 pop.Visible = not pop.Visible
