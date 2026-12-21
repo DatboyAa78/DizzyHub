@@ -6374,6 +6374,12 @@ end
 if type(keys.OpenGui) ~= "string" or keys.OpenGui == "" then
 keys.OpenGui = "G"
 end
+-- AYDN: PC keybinds (interface only; every one can be rebound in SETTINGS)
+for id, def in pairs({ HideTabs = "H", SkyColor = "K", Notifs = "N", StairsView = "J", OutlineColor = "O", TpToggle = "\\" }) do
+if type(keys[id]) ~= "string" or keys[id] == "" then
+keys[id] = def
+end
+end
 -- (round 11: CARPET SPEED keybind default removed -- booster is gone)
 Config.Keybinds = keys
 Config.StealNearestKey = keys.StealNearest
@@ -12382,13 +12388,8 @@ local initTpUI = function(makePanel, mkBtn, paint, loadPos, Config)
         end
     end)
 
-    -- backslash = GO / stop
-    UIS.InputBegan:Connect(function(input, processed)
-        if processed then return end
-        if input.KeyCode == Enum.KeyCode.BackSlash and _G.AYDN_TP then
-            pcall(_G.AYDN_TP.Toggle)
-        end
-    end)
+    -- the GO / stop key (default backslash) is handled by the main keybind
+    -- list now, so it can be rebound in SETTINGS like every other key
 end
 initTpUI(makePanel, mkBtn, paint, loadPos, Config)
 end
@@ -12692,6 +12693,12 @@ local initGalaxy = function(makePanel, mkBtn, paint, loadPos)
         pcall(render)
     end)
     paintOn()
+    _G.AYDN_SkyToggle = function()
+        GS.On = not GS.On
+        paintOn()
+        save()
+        pcall(render)
+    end
 
     local presetBtn = mkBtn("PRESET", pbody)
     presetBtn.LayoutOrder = nextOrder()
@@ -13147,6 +13154,11 @@ local initExtras = function(mkBtn, paint)
                 if _G.AYDN_NotifSave then _G.AYDN_NotifSave() end
             end)
             paintN()
+            _G.AYDN_NotifToggle = function()
+                ncfg.On = not ncfg.On
+                paintN()
+                if _G.AYDN_NotifSave then _G.AYDN_NotifSave() end
+            end
             local row = Instance.new("Frame")
             row.Name = "BrainrotNotifMin"
             row.Size = UDim2.new(1, 0, 0, 24)
@@ -13189,6 +13201,7 @@ local initExtras = function(mkBtn, paint)
         ob.Name = "OutlineColorBtn"
         ob.LayoutOrder = 909
         ob.MouseButton1Click:Connect(function() p.Visible = not p.Visible end)
+        _G.AYDN_OutlineToggle = function() p.Visible = not p.Visible end
     end)
 end
 initExtras(mkBtn, paint)
@@ -13415,6 +13428,12 @@ local initStairs = function(mkBtn, paint)
             task.spawn(applyAll)
         end)
         paintB()
+        _G.AYDN_StairsToggle = function()
+            on = not on
+            paintB()
+            save()
+            task.spawn(applyAll)
+        end
     end)
 end
 initStairs(mkBtn, paint)
@@ -13684,6 +13703,16 @@ local initHide = function(makePanel, mkBtn, paint, loadPos)
         saveHidden()
         applyAll()
     end)
+    -- keybind: if anything is hidden show everything, otherwise hide everything
+    _G.AYDN_HideAllToggle = function()
+        if next(hidden) ~= nil then
+            table.clear(hidden)
+        else
+            for _, f in ipairs(listPanels()) do hidden[f.Name] = true end
+        end
+        saveHidden()
+        applyAll()
+    end
 
     local btns, lastSig = {}, ""
     local function rebuild()
@@ -16341,6 +16370,12 @@ local bindDefs = {
 -- { id = "CarpetSpeed", label = "CARPET SPEED" }, -- round 11: removed
 
 { id = "OpenGui", label = "OPEN GUI" },
+{ id = "HideTabs", label = "HIDE / SHOW TABS" },
+{ id = "SkyColor", label = "SKY COLOR ON/OFF" },
+{ id = "Notifs", label = "NOTIFICATIONS ON/OFF" },
+{ id = "StairsView", label = "STAIRS OUTLINE" },
+{ id = "OutlineColor", label = "OUTLINE COLOR PANEL" },
+{ id = "TpToggle", label = "TP TO TARGET (GO / STOP)" },
 }
 local function paintBind(id)
 local row = bindRows[id]
@@ -17561,6 +17596,23 @@ end
 if processed then return end
 if letter == keys.OpenGui then
 setKeysOpen(not keysOpen)
+elseif letter == keys.HideTabs then
+local f = _G.AYDN_HideAllToggle
+if f then pcall(f) end
+elseif letter == keys.SkyColor then
+local f = _G.AYDN_SkyToggle
+if f then pcall(f) end
+elseif letter == keys.Notifs then
+local f = _G.AYDN_NotifToggle
+if f then pcall(f) end
+elseif letter == keys.StairsView then
+local f = _G.AYDN_StairsToggle
+if f then pcall(f) end
+elseif letter == keys.OutlineColor then
+local f = _G.AYDN_OutlineToggle
+if f then pcall(f) end
+elseif letter == keys.TpToggle or (input.KeyCode == Enum.KeyCode.BackSlash and keys.TpToggle == "\\") then
+if _G.AYDN_TP and _G.AYDN_TP.Toggle then pcall(_G.AYDN_TP.Toggle) end
 elseif letter == keys.StealNearest then
 -- AYDN (round 11): toggle, not one-shot
 local on = not (_G.Elite_StealNearestIsOn and _G.Elite_StealNearestIsOn() or false)
