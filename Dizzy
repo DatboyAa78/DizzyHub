@@ -3716,7 +3716,10 @@ if type(data) ~= "table" then
 -- first time using the script: show every base (30M+ filter OFF) and
 -- start on the SMALL gui size instead of BIG
 Config.ShowBase30m = false
-Config.GuiScalePreset = "SMALL"
+-- (checked right here: this runs before the PC flag further down is set)
+local _UIS = game:GetService("UserInputService")
+local _isPC = _UIS.KeyboardEnabled and _UIS.MouseEnabled and not _UIS.TouchEnabled
+Config.GuiScalePreset = _isPC and "BIG" or "SMALL"
 return false
 end
 if type(data.AutoStealEnabled) == "boolean" then Config.AutoStealEnabled = data.AutoStealEnabled end
@@ -6281,6 +6284,12 @@ end)
 -- ===========================================================================
 local MOBILE_SCALE = 1
 _G.AYDN_IS_MOBILE = false
+-- AYDN: PC support. PC = keyboard + mouse and no touch screen. PC players get a
+-- bigger gui by default (BIG on first run, SMALL on mobile).
+do
+    local UISv = game:GetService("UserInputService")
+    _G.AYDN_IS_PC = (UISv.KeyboardEnabled and UISv.MouseEnabled and not UISv.TouchEnabled) == true
+end
 -- ===========================================================================
 -- AYDN (user rule, round 7 + round 20): GUI SCALE PRESETS -- four buttons
 -- live in the OPEN GUI panel: BIG (1.25x), MEDIUM (the size it is at now,
@@ -7967,7 +7976,7 @@ end
 local BROOM_PATTERNS  = {"witchs broom", "witch broom", "witchbroom", "witch's broom"}
 local CLONER_PATTERNS = {"quantumcloner", "quantum cloner", "quantum_cloner"}
 local function nameNorm(s)
-return ((s or ""):lower():gsub("'", ""):gsub("â€™", ""):gsub(" ", ""):gsub("_", ""):gsub("-", ""))
+return ((s or ""):lower():gsub("'", ""):gsub("’", ""):gsub(" ", ""):gsub("_", ""):gsub("-", ""))
 end
 local function _normName(s)
 return (tostring(s):lower():gsub("[%s%-_'%.]", ""))
@@ -13412,6 +13421,180 @@ initStairs(mkBtn, paint)
 end
 
 -- ===========================================================================
+-- AYDN CONFIG IMPORT / EXPORT (AYDN SETTINGS > CONFIG)
+-- EXPORT packs your saved settings (main config, sky, outline, notifications,
+-- stairs) into one text string and copies it. IMPORT takes such a string,
+-- checks it and writes the settings back. Re-execute the script to apply.
+-- ===========================================================================
+do
+local initConfigIO = function(mkBtn, paint)
+    local HttpService = game:GetService("HttpService")
+    local FILES = { "EliteHub.json", "AYDN_Galaxy.json", "AYDN_Outline.json", "AYDN_Notif.json", "AYDN_Stairs.json" }
+    local ALLOWED = {}
+    for _, n in ipairs(FILES) do ALLOWED[n] = true end
+    local PREFIX = "AYDN1:"
+    local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    local function b64enc(data)
+        local out, n = {}, #data
+        for i = 1, n, 3 do
+            local a, b, c = data:byte(i, i + 2)
+            local v = a * 65536 + (b or 0) * 256 + (c or 0)
+            local c1 = math.floor(v / 262144) % 64
+            local c2 = math.floor(v / 4096) % 64
+            local c3 = math.floor(v / 64) % 64
+            local c4 = v % 64
+            out[#out + 1] = B64:sub(c1 + 1, c1 + 1) .. B64:sub(c2 + 1, c2 + 1)
+                .. (b and B64:sub(c3 + 1, c3 + 1) or "=") .. (c and B64:sub(c4 + 1, c4 + 1) or "=")
+        end
+        return table.concat(out)
+    end
+    local DEC = {}
+    for i = 1, #B64 do DEC[B64:byte(i)] = i - 1 end
+    local function b64dec(str)
+        str = str:gsub("[^%w%+/=]", "")
+        local out = {}
+        for i = 1, #str, 4 do
+            local a, b, c, d = str:byte(i, i + 3)
+            local va, vb = DEC[a], DEC[b]
+            if va == nil or vb == nil then return nil end
+            local vc = c and c ~= 61 and DEC[c] or nil
+            local vd = d and d ~= 61 and DEC[d] or nil
+            local v = va * 262144 + vb * 4096 + (vc or 0) * 64 + (vd or 0)
+            out[#out + 1] = string.char(math.floor(v / 65536) % 256)
+            if vc then out[#out + 1] = string.char(math.floor(v / 256) % 256) end
+            if vd then out[#out + 1] = string.char(v % 256) end
+        end
+        return table.concat(out)
+    end
+    local function canFiles()
+        return type(readfile) == "function" and type(writefile) == "function" and type(isfile) == "function"
+    end
+    local function exportString()
+        pcall(function() if type(_G.EliteSaveSettings) == "function" then _G.EliteSaveSettings() end end)
+        local bundle = { files = {} }
+        for _, name in ipairs(FILES) do
+            pcall(function()
+                if isfile(name) then bundle.files[name] = readfile(name) end
+            end)
+        end
+        return PREFIX .. b64enc(HttpService:JSONEncode(bundle))
+    end
+    local function importString(str)
+        str = tostring(str or ""):gsub("%s", "")
+        if str:sub(1, #PREFIX) ~= PREFIX then return false, "That isn't an AYDN config." end
+        local raw = b64dec(str:sub(#PREFIX + 1))
+        if not raw then return false, "Config is damaged (bad characters)." end
+        local ok, bundle = pcall(function() return HttpService:JSONDecode(raw) end)
+        if not ok or type(bundle) ~= "table" or type(bundle.files) ~= "table" then
+            return false, "Config is damaged."
+        end
+        local count = 0
+        for name, content in pairs(bundle.files) do
+            if ALLOWED[name] and type(content) == "string" and #content < 200000 then
+                local okJ, decoded = pcall(function() return HttpService:JSONDecode(content) end)
+                if okJ and type(decoded) == "table" then
+                    local okW = pcall(function() writefile(name, content) end)
+                    if okW then count = count + 1 end
+                end
+            end
+        end
+        if count == 0 then return false, "Nothing in that config could be imported." end
+        pcall(function() if type(_G.EliteLoadSettings) == "function" then _G.EliteLoadSettings() end end)
+        return true, "Imported " .. count .. " file(s). Re-execute the script to apply."
+    end
+
+    local container = Instance.new("Frame")
+    container.Name = "ConfigBody"
+    container.BackgroundTransparency = 1
+    container.Size = UDim2.new(1, 0, 0, 0)
+    container.AutomaticSize = Enum.AutomaticSize.Y
+    container.LayoutOrder = 916
+    container.Visible = false
+    local cl = Instance.new("UIListLayout")
+    cl.Padding = UDim.new(0, 5)
+    cl.SortOrder = Enum.SortOrder.LayoutOrder
+    cl.Parent = container
+
+    local exportBtn = mkBtn("EXPORT CONFIG", container)
+    exportBtn.LayoutOrder = 1
+    local box = Instance.new("TextBox")
+    box.LayoutOrder = 2
+    box.Size = UDim2.new(1, 0, 0, 64)
+    box.BackgroundColor3 = Color3.fromRGB(14, 14, 22)
+    box.BorderSizePixel = 0
+    box.Font = Enum.Font.Code
+    box.TextSize = 9
+    box.TextColor3 = Color3.fromRGB(215, 215, 235)
+    box.TextXAlignment = Enum.TextXAlignment.Left
+    box.TextYAlignment = Enum.TextYAlignment.Top
+    box.TextWrapped = true
+    box.MultiLine = true
+    box.ClearTextOnFocus = false
+    box.PlaceholderText = "export shows your config here. to import, paste one here."
+    box.Text = ""
+    local bc = Instance.new("UICorner") bc.CornerRadius = UDim.new(0, 8) bc.Parent = box
+    local pad = Instance.new("UIPadding") pad.PaddingLeft = UDim.new(0, 6) pad.PaddingTop = UDim.new(0, 4) pad.Parent = box
+    box.Parent = container
+    local importBtn = mkBtn("IMPORT CONFIG", container)
+    importBtn.LayoutOrder = 3
+    local status = Instance.new("TextLabel")
+    status.LayoutOrder = 4
+    status.BackgroundTransparency = 1
+    status.Size = UDim2.new(1, 0, 0, 24)
+    status.Font = Enum.Font.GothamMedium
+    status.TextSize = 9
+    status.TextWrapped = true
+    status.TextColor3 = Color3.fromRGB(170, 170, 190)
+    status.TextXAlignment = Enum.TextXAlignment.Left
+    status.Text = ""
+    status.Parent = container
+    local function say(msg, good)
+        status.Text = msg
+        status.TextColor3 = good and Color3.fromRGB(110, 230, 140) or Color3.fromRGB(255, 130, 130)
+    end
+
+    exportBtn.MouseButton1Click:Connect(function()
+        if not canFiles() then say("Your executor can't read/write files, so there is no saved config to export.", false) return end
+        local str = exportString()
+        box.Text = str
+        local copied = false
+        for _, fn in ipairs({ "setclipboard", "toclipboard" }) do
+            local f = (getgenv and getgenv()[fn]) or _G[fn] or (type(getfenv) == "function" and getfenv()[fn])
+            if type(f) == "function" and pcall(f, str) then copied = true break end
+        end
+        say(copied and "Config copied to your clipboard." or "Config is in the box - select it and copy.", true)
+    end)
+    importBtn.MouseButton1Click:Connect(function()
+        if not canFiles() then say("Your executor can't write files, so a config can't be imported.", false) return end
+        local ok, msg = importString(box.Text)
+        say(msg, ok)
+    end)
+
+    task.spawn(function()
+        local scroll
+        for _ = 1, 900 do
+            local set = g:FindFirstChild("Settings")
+            scroll = set and set:FindFirstChild("Scroll", true)
+            if scroll then break end
+            task.wait(0.1)
+        end
+        if not scroll or scroll:FindFirstChild("ConfigBtn") then return end
+        local hb = mkBtn("CONFIG", scroll)
+        hb.Name = "ConfigBtn"
+        hb.LayoutOrder = 915
+        local function paintHead() hb.Text = container.Visible and "CONFIG IMPORT / EXPORT  [-]" or "CONFIG IMPORT / EXPORT  [+]" end
+        hb.MouseButton1Click:Connect(function()
+            container.Visible = not container.Visible
+            paintHead()
+        end)
+        paintHead()
+        container.Parent = scroll
+    end)
+end
+initConfigIO(mkBtn, paint)
+end
+
+-- ===========================================================================
 -- AYDN HIDE TABS: hide every hub panel at once, or just the ones you pick.
 -- Saved, so your hidden tabs stay hidden next time. There is no separate
 -- HIDE TABS panel any more: it is a section inside AYDN SETTINGS.
@@ -15622,8 +15805,8 @@ spdBox.FocusLost:Connect(function()
     end
 end)
 
--- AYDN: speed boost logic only (no new GUI) â€” velocity boost + on-steal enable
--- AYDN: LAGGER REMOVED â€” no more forced Incoming/OutgoingReplicationLag on steal
+-- AYDN: speed boost logic only (no new GUI) — velocity boost + on-steal enable
+-- AYDN: LAGGER REMOVED — no more forced Incoming/OutgoingReplicationLag on steal
 local speedConn = nil
 local currentHRP = nil
 local signParts = {}
@@ -15986,7 +16169,7 @@ spamAll.Size = UDim2.new(0.5, 2, 0, 16)
 spamAll.Position = UDim2.new(0.5, 0, 0, 0)
 spamAll.TextSize = 7
 spamAll.MouseButton1Click:Connect(function()
-    spamAll.Text = "SPAMMINGâ€¦"
+    spamAll.Text = "SPAMMING…"
     setOnLook(spamAll, true)
     spamAll.TextColor3 = Color3.fromRGB(9, 9, 9)
     task.spawn(function()
@@ -17751,7 +17934,7 @@ end
 end)
 local f, body, uTitle = UI.panel({
 name = "Panel",
-title = "UTILITY â€“ AYDN",
+title = "UTILITY – AYDN",
 w = 246,
 h = 151,
 x = panelX,
@@ -18019,7 +18202,7 @@ dots.Visible = false
 else
 tb.TextTransparency = 1
 dots.Visible = true
-dots.Text = string.rep("â€¢", #tb.Text)
+dots.Text = string.rep("•", #tb.Text)
 end
 end
 tb:GetPropertyChangedSignal("Text"):Connect(renderMask)
@@ -18030,7 +18213,7 @@ x = 206,
 y = 26,
 w = 26,
 h = 24,
-text = "ðŸ‘",
+text = "👁",
 textSize = 13,
 })
 eye.MouseButton1Click:Connect(function()
@@ -18099,7 +18282,7 @@ x = 304, -- AYDN (round 8): gear sits at the right end of the wider panel
 y = 0,
 w = 28,
 h = UI.BTN_H,
-text = "âš™ï¸",
+text = "⚙️",
 textSize = 14,
 onClick = function()
 pop.Visible = not pop.Visible
